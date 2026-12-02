@@ -493,16 +493,17 @@ function render(){
 /* 따라다니는 자동 읽기 버튼 */
 var fab=document.getElementById('fab');
 function renderFab(){
-  var on=auto.on&&S.view==='list'&&S.mark;
+  var n=S.view==='list'&&S.mark?studyList().length:0,on=n>0;
   fab.hidden=!on;document.body.classList.toggle('fab-on',on);
   if(!on){fab.innerHTML='';return;}
-  var n=studyList().length,i=Math.min(auto.i,n-1);
-  fab.innerHTML='<span class="fab-grip" aria-hidden="true"></span><button type="button" class="fab-count" data-fab="locate" aria-label="지금 읽는 카드로 이동">'+(i+1)+' / '+n+'<small>⌖ 위치</small></button>'+
+  var run=auto.on,i=run?Math.min(auto.i,n-1):firstOpen();
+  var big=run?(auto.paused?'▶':'⏸'):'▶',bigL=run?(auto.paused?'이어 읽기':'일시 정지'):'자동 읽기 시작';
+  fab.innerHTML='<span class="fab-grip" aria-hidden="true"></span><button type="button" class="fab-count" data-fab="locate" aria-label="지금 카드로 이동">'+(i<0?'–':i+1)+' / '+n+'<small>'+(run?'⌖ 위치':'⌖ 대기')+'</small></button>'+
     '<div class="fab-row">'+
     '<button type="button" class="fb" data-fab="prev" aria-label="이전 카드"'+(i<=0?' disabled':'')+'>◀</button>'+
-    '<button type="button" class="fb big'+(auto.paused?' paused':'')+'" data-fab="toggle" aria-label="'+(auto.paused?'이어 읽기':'일시 정지')+'">'+(auto.paused?'▶':'⏸')+'</button>'+
+    '<button type="button" class="fb big'+(run&&!auto.paused?'':' paused')+'" data-fab="toggle" aria-label="'+bigL+'">'+big+'</button>'+
     '<button type="button" class="fb" data-fab="next" aria-label="다음 카드"'+(i>=n-1?' disabled':'')+'>▶</button>'+
-    '<button type="button" class="fb sm" data-fab="stop" aria-label="자동 읽기 멈추기">■</button>'+
+    (run?'<button type="button" class="fb sm" data-fab="stop" aria-label="자동 읽기 멈추기">■</button>':'')+
     '</div>';
   applyFabPos();
 }
@@ -524,17 +525,21 @@ fab.addEventListener('pointermove',function(e){var d=fabDrag;if(!d||e.pointerId!
 function fabUp(e){var d=fabDrag;if(!d||e.pointerId!==d.id)return;fabDrag=null;
   if(d.moving){fab.classList.remove('dragging');fabMoved=true;setTimeout(function(){fabMoved=false;},80);save('vq.fabpos',fabPos);}}
 fab.addEventListener('pointerup',fabUp);fab.addEventListener('pointercancel',fabUp);
-function autoLocate(){var el=app.querySelector('.card.open');
+function firstOpen(){var L=studyList();for(var i=0;i<L.length;i++){if(S.opened[key(S.lang,L[i])])return i;}return -1;}
+function openOnly(i){var L=studyList();if(i<0||i>=L.length)return;S.opened={};S.opened[key(S.lang,L[i])]=1;render();
+  var el=app.querySelector('.card.open');if(el&&el.scrollIntoView)try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}
+function autoLocate(){if(!auto.on){var f=firstOpen();if(f>=0)openOnly(f);return;}
+  var el=app.querySelector('.card.open');
   if(!el){var L=studyList();if(auto.i<L.length){S.opened={};S.opened[key(S.lang,L[auto.i])]=1;render();el=app.querySelector('.card.open');}}
   if(el&&el.scrollIntoView)try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}
-function autoJump(d){if(!auto.on)return;var L=studyList(),ni=Math.max(0,Math.min(L.length-1,auto.i+d));if(ni===auto.i&&S.opened[key(S.lang,L[ni])])return;
+function autoJump(d){if(!auto.on){var f=firstOpen();openOnly(f<0?0:Math.max(0,Math.min(studyList().length-1,f+d)));return;}var L=studyList(),ni=Math.max(0,Math.min(L.length-1,auto.i+d));if(ni===auto.i&&S.opened[key(S.lang,L[ni])])return;
   auto.token++;clearTimeout(auto.timer);try{window.speechSynthesis.cancel();}catch(e){}
   auto.i=ni;
   if(auto.paused){S.opened={};S.opened[key(S.lang,L[ni])]=1;render();autoLocate();}
   else autoStep();}
 var fabLit=null;fab.addEventListener('pointerdown',function(){fab.classList.add('lit');clearTimeout(fabLit);fabLit=setTimeout(function(){fab.classList.remove('lit');},1800);});
 fab.addEventListener('click',function(e){if(fabMoved)return;var b=e.target.closest('[data-fab]');if(!b||b.disabled)return;var a=b.dataset.fab;
-  if(a==='toggle')autoPause();
+  if(a==='toggle'){if(auto.on)autoPause();else autoStart();}
   else if(a==='stop')autoStop();
   else if(a==='prev')autoJump(-1);
   else if(a==='next')autoJump(1);
