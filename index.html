@@ -61,6 +61,10 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .search input{flex:1;border:0;background:none;padding:14px 0;min-width:0;outline:none}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .card{position:relative;border-radius:var(--radius);background:var(--grey);color:var(--grey-ink)}
+.bm{position:absolute;top:0;right:8px;width:40px;height:34px;z-index:2}
+.bm i{position:absolute;top:-2px;left:9px;width:22px;height:30px;background:rgba(240,128,104,.2);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%);transition:background .2s}
+.bm.on i{background:linear-gradient(#ef7d63 0 4px,#f9a58f 4px)}
+.card-no.with-bm{right:52px}
 .card-no{position:absolute;top:7px;right:13px;font-size:.68rem;font-weight:600;line-height:1;color:rgba(40,40,50,.32);pointer-events:none;font-variant-numeric:tabular-nums}
 .card.ok{background:var(--mint);color:var(--ink)}
 .card.retry{background:var(--cream);color:var(--ink)}
@@ -526,9 +530,9 @@ function renderFab(){
   var n=S.view==='list'&&S.mark?studyList().length:0,on=n>0;
   fab.hidden=!on;document.body.classList.toggle('fab-on',on);
   if(!on){fab.innerHTML='';return;}
-  var run=auto.on,i=run?Math.min(auto.i,n-1):firstOpen();
+  var run=auto.on,i=run?Math.min(auto.i,n-1):startIndex(),hasBm=bmIndex()>=0;
   var big=run?(auto.paused?'▶':'⏸'):'▶',bigL=run?(auto.paused?'이어 읽기':'일시 정지'):'자동 읽기 시작';
-  fab.innerHTML='<span class="fab-grip" aria-hidden="true"></span><button type="button" class="fab-count" data-fab="locate" aria-label="지금 카드로 이동">'+(i<0?'–':i+1)+' / '+n+'<small>'+(run?'⌖ 위치':'⌖ 대기')+'</small></button>'+
+  fab.innerHTML='<span class="fab-grip" aria-hidden="true"></span><button type="button" class="fab-count" data-fab="locate" aria-label="지금 카드로 이동">'+(i<0?'–':i+1)+' / '+n+'<small>'+(run?'⌖ 위치':hasBm?'🔖 책갈피':'⌖ 대기')+'</small></button>'+
     '<div class="fab-row">'+
     '<button type="button" class="fb" data-fab="prev" aria-label="이전 카드"'+(i<=0?' disabled':'')+'>◀</button>'+
     '<button type="button" class="fb big'+(run&&!auto.paused?'':' paused')+'" data-fab="toggle" aria-label="'+bigL+'">'+big+'</button>'+
@@ -555,17 +559,24 @@ fab.addEventListener('pointermove',function(e){var d=fabDrag;if(!d||e.pointerId!
 function fabUp(e){var d=fabDrag;if(!d||e.pointerId!==d.id)return;fabDrag=null;
   if(d.moving){fab.classList.remove('dragging');fabMoved=true;setTimeout(function(){fabMoved=false;},80);save('vq.fabpos',fabPos);}}
 fab.addEventListener('pointerup',fabUp);fab.addEventListener('pointercancel',fabUp);
+/* 책갈피: 언어·난이도별로 저장되어 앱을 완전히 닫았다 열어도 남음 */
+var bms=load('vq.bm',{});
+function bmK(){return S.lang+'|'+lv();}
+function bmGet(){return bms[bmK()]||null;}
+function bmSet(k){if(k)bms[bmK()]=k;else delete bms[bmK()];save('vq.bm',bms);}
+function bmIndex(){var b=bmGet();if(!b)return -1;var L=studyList();for(var i=0;i<L.length;i++){if(key(S.lang,L[i])===b)return i;}return -1;}
+function startIndex(){var b=bmIndex();return b>=0?b:firstOpen();}
 function firstOpen(){var L=studyList();for(var i=0;i<L.length;i++){if(S.opened[key(S.lang,L[i])])return i;}return -1;}
 function openOnly(i){var L=studyList();if(i<0||i>=L.length)return;S.opened={};S.opened[key(S.lang,L[i])]=1;render();
   var el=app.querySelector('.card.open');if(el&&el.scrollIntoView)try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}
-function autoLocate(){if(!auto.on){var f=firstOpen();if(f>=0)openOnly(f);return;}
+function autoLocate(){if(!auto.on){var f=startIndex();if(f>=0)openOnly(f);return;}
   var el=app.querySelector('.card.open');
   if(!el){var L=studyList();if(auto.i<L.length){S.opened={};S.opened[key(S.lang,L[auto.i])]=1;render();el=app.querySelector('.card.open');}}
   if(el&&el.scrollIntoView)try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}}
-function autoJump(d){if(!auto.on){var f=firstOpen();openOnly(f<0?0:Math.max(0,Math.min(studyList().length-1,f+d)));return;}var L=studyList(),ni=Math.max(0,Math.min(L.length-1,auto.i+d));if(ni===auto.i&&S.opened[key(S.lang,L[ni])])return;
+function autoJump(d){if(!auto.on){var L0=studyList(),f=startIndex(),ni0=f<0?0:Math.max(0,Math.min(L0.length-1,f+d));if(L0[ni0])bmSet(key(S.lang,L0[ni0]));openOnly(ni0);return;}var L=studyList(),ni=Math.max(0,Math.min(L.length-1,auto.i+d));if(ni===auto.i&&S.opened[key(S.lang,L[ni])])return;
   auto.token++;clearTimeout(auto.timer);try{window.speechSynthesis.cancel();}catch(e){}
   auto.i=ni;
-  if(auto.paused){S.opened={};S.opened[key(S.lang,L[ni])]=1;render();autoLocate();}
+  if(auto.paused){bmSet(key(S.lang,L[ni]));S.opened={};S.opened[key(S.lang,L[ni])]=1;render();autoLocate();}
   else autoStep();}
 var fabLit=null;fab.addEventListener('pointerdown',function(){fab.classList.add('lit');clearTimeout(fabLit);fabLit=setTimeout(function(){fab.classList.remove('lit');},1800);});
 fab.addEventListener('click',function(e){if(fabMoved)return;var b=e.target.closest('[data-fab]');if(!b||b.disabled)return;var a=b.dataset.fab;
@@ -602,7 +613,7 @@ function viewList(){
       '<button type="button" class="ghost" data-act="auto">■ 멈추기</button>':
       '<button type="button" class="cta" data-act="auto">▶ '+filterLabel()+' 자동 읽기 ('+list.length+'개)</button>')+
     '<button type="button" class="ghost" data-act="openall">'+(allOpen?'모두 접기':'모두 펼치기 ('+list.length+'개)')+'</button></div>'+
-    '<p class="note" style="margin:0">'+(S.lang==='jp'?'형광펜으로 칠한 패턴을 모았습니다. 테마 버튼을 함께 누르면 그 테마만 남습니다. 여기서는 카드를 여러 개 동시에 펼칠 수 있습니다. 자동 읽기는 패턴을 하나씩 펼쳐 패턴과 예문 두 개를 읽고 닫은 뒤 다음으로 넘어갑니다. 카드를 펼쳐 두고 시작하면 첫 번째로 펼친 카드부터 읽습니다. 일시 정지하면 지금 카드에서 멈추고, 이어 읽기를 누르면 그 카드부터 다시 읽습니다. 읽는 동안에는 화면이 꺼지지 않고, 오른쪽 아래 버튼으로 어디서든 일시 정지·이전·다음을 누를 수 있습니다.</p>':'지금 난이도(초급·중급·고급·숙어)에서 형광펜으로 칠한 단어만 모았습니다. 위의 난이도 버튼을 누르면 그 난이도의 형광펜 카드로 바뀝니다. 품사 버튼을 함께 누르면 그 품사만 남습니다. 여기서는 카드를 여러 개 동시에 펼칠 수 있습니다. 자동 읽기는 단어를 하나씩 펼쳐 단어와 예문을 읽고 닫은 뒤 다음으로 넘어갑니다. 카드를 펼쳐 두고 시작하면 첫 번째로 펼친 카드부터 읽습니다. 일시 정지하면 지금 카드에서 멈추고, 이어 읽기를 누르면 그 카드부터 다시 읽습니다. 읽는 동안에는 화면이 꺼지지 않고, 오른쪽 아래 버튼으로 어디서든 일시 정지·이전·다음을 누를 수 있습니다.</p>');
+    '<p class="note" style="margin:0">'+(S.lang==='jp'?'형광펜으로 칠한 패턴을 모았습니다. 테마 버튼을 함께 누르면 그 테마만 남습니다. 여기서는 카드를 여러 개 동시에 펼칠 수 있습니다. 자동 읽기는 패턴을 하나씩 펼쳐 패턴과 예문 두 개를 읽고 닫은 뒤 다음으로 넘어갑니다. 읽은 자리에는 책갈피가 자동으로 꽂혀서 앱을 완전히 껐다 켜도 그 카드부터 이어 읽습니다. 카드 오른쪽 위 리본을 눌러 직접 꽂거나 뺄 수 있고, 책갈피가 없으면 펼쳐 둔 카드부터 읽습니다. 일시 정지하면 지금 카드에서 멈추고, 이어 읽기를 누르면 그 카드부터 다시 읽습니다. 읽는 동안에는 화면이 꺼지지 않고, 오른쪽 아래 버튼으로 어디서든 일시 정지·이전·다음을 누를 수 있습니다.</p>':'지금 난이도(초급·중급·고급·숙어)에서 형광펜으로 칠한 단어만 모았습니다. 위의 난이도 버튼을 누르면 그 난이도의 형광펜 카드로 바뀝니다. 품사 버튼을 함께 누르면 그 품사만 남습니다. 여기서는 카드를 여러 개 동시에 펼칠 수 있습니다. 자동 읽기는 단어를 하나씩 펼쳐 단어와 예문을 읽고 닫은 뒤 다음으로 넘어갑니다. 읽은 자리에는 책갈피가 자동으로 꽂혀서 앱을 완전히 껐다 켜도 그 카드부터 이어 읽습니다. 카드 오른쪽 위 리본을 눌러 직접 꽂거나 뺄 수 있고, 책갈피가 없으면 펼쳐 둔 카드부터 읽습니다. 일시 정지하면 지금 카드에서 멈추고, 이어 읽기를 누르면 그 카드부터 다시 읽습니다. 읽는 동안에는 화면이 꺼지지 않고, 오른쪽 아래 버튼으로 어디서든 일시 정지·이전·다음을 누를 수 있습니다.</p>');
   h+='<section class="panel"><label class="search" for="q-search"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
     '<input id="q-search" type="search" placeholder="'+(S.lang==='jp'?'패턴·뜻·예문 검색':'단어·뜻 검색')+'" value="'+esc(S.query)+'" autocomplete="off"></label></section>';
   h+='<section class="grid" id="grid">'+gridHtml(shown,list.length)+'</section>';
@@ -611,11 +622,13 @@ function viewList(){
 function gridHtml(shown,total){
   if(!total)return '<p class="empty">'+(S.lang==='jp'?'아직 패턴이 없습니다. 위의 시트 연결·설정에서 시트를 불러오세요.':'이 난이도에는 아직 단어가 없습니다. 위의 시트 연결·설정에서 단어장을 불러오세요.')+'</p>';
   if(!shown.length)return '<p class="empty">검색 결과가 없습니다.</p>';
-  var pos={};if(!S.mark)words().forEach(function(w,i){var kk=key(S.lang,w);if(!(kk in pos))pos[kk]=i+1;});
+  var bm=bmGet(),pos={};if(!S.mark)words().forEach(function(w,i){var kk=key(S.lang,w);if(!(kk in pos))pos[kk]=i+1;});
   return shown.map(function(o){
     var w=o.w,st=statusOf(S.lang,w),k=key(S.lang,w),open=!!S.opened[k];
-    var no=S.mark?o.i+1:(pos[k]||o.i+1);
-    var h='<article class="card '+st+(marks[k]?' mark':'')+(open?' open':'')+'"><span class="card-no" aria-hidden="true">'+no+'</span><div class="card-head"><button type="button" class="card-main" data-mark="'+esc(k)+'" aria-pressed="'+!!marks[k]+'">'+
+    var no=S.mark?o.i+1:(pos[k]||o.i+1),isBm=bm===k,showBm=S.mark||isBm;
+    var h='<article class="card '+st+(marks[k]?' mark':'')+(open?' open':'')+'">'+
+      (showBm?'<button type="button" class="bm'+(isBm?' on':'')+'" data-bm="'+esc(k)+'" aria-label="'+(isBm?'책갈피 빼기':'여기에 책갈피 꽂기')+'" aria-pressed="'+isBm+'"><i></i></button>':'')+
+      '<span class="card-no'+(showBm?' with-bm':'')+'" aria-hidden="true">'+no+'</span><div class="card-head"><button type="button" class="card-main" data-mark="'+esc(k)+'" aria-pressed="'+!!marks[k]+'">'+
       '<span>'+wordHtml(w,S.lang,settings.showReading)+'</span>'+
       (S.lang==='en'&&w.pron&&settings.showReading?'<span class="pron"> ['+esc(w.pron)+']</span>':'')+
       '<span class="sub" style="display:block">'+posBadge(S.lang,w)+esc(w.meaning)+'</span></button>'+
@@ -871,8 +884,10 @@ function speakSeq(parts,lang,done){
 function autoStep(){
   if(!auto.on||auto.paused)return;
   var list=studyList();
+  if(S.view==='list'&&S.mark&&list.length&&auto.i>=list.length){bmSet(null);return autoStop();}
   if(S.view!=='list'||!S.mark||auto.i>=list.length)return autoStop();
   var w=list[auto.i],tk=auto.token;
+  bmSet(key(S.lang,w));
   S.opened={};S.opened[key(S.lang,w)]=1;render();
   var el=app.querySelector('.card.open');
   if(el&&el.scrollIntoView)try{el.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}
@@ -886,8 +901,7 @@ function autoStep(){
   });
 }
 function autoStart(){try{window.speechSynthesis.cancel();}catch(e){}
-  var L=studyList(),first=0;
-  for(var i=0;i<L.length;i++){if(S.opened[key(S.lang,L[i])]){first=i;break;}}
+  var first=Math.max(0,startIndex());
   auto.on=true;auto.paused=false;auto.i=first;auto.token++;autoStep();}
 /* 자동 읽기 중에는 화면이 꺼지지 않게 (Screen Wake Lock) */
 var wake=null,wakeAsk=false;
@@ -940,10 +954,11 @@ app.addEventListener('click',function(e){var t=e.target.closest('.tg');if(!t||t.
   var sw=t.querySelector('.sw');if(sw&&!t.classList.contains('ask'))sw.classList.toggle('on');
   setTimeout(function(){t.dataset.anim='1';t.click();},200);},true);
 app.addEventListener('click',function(e){
-  var t=e.target.closest('[data-speak],[data-open],[data-choice],[data-act],[data-pos],[data-mark]');if(!t)return;
+  var t=e.target.closest('[data-speak],[data-open],[data-choice],[data-act],[data-pos],[data-mark],[data-bm]');if(!t)return;
+  if(t.dataset.bm!=null){var bk=t.dataset.bm;bmSet(bmGet()===bk?null:bk);return render();}
   if(t.dataset.mark!=null){var mk=t.dataset.mark;if(marks[mk])delete marks[mk];else marks[mk]=1;save('vq.marks',marks);return render();}
   if(t.dataset.pos!=null){autoHalt();var pk=t.dataset.pos;
-    if(pk==='all'){S.mark=false;S.pg={};}else if(pk==='mark')S.mark=!S.mark;else if(S.pg[pk])delete S.pg[pk];else S.pg[pk]=1;
+    if(pk==='all'){S.mark=false;S.pg={};}else if(pk==='mark'){S.mark=!S.mark;if(S.mark)setTimeout(function(){var b=app.querySelector('.bm.on');if(b&&b.scrollIntoView)try{b.closest('.card').scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},260);}else if(S.pg[pk])delete S.pg[pk];else S.pg[pk]=1;
     S.opened={};return render();}
   if(t.dataset.speak!=null&&!auto.paused){autoHalt();}
   if(t.dataset.speak!=null)return speak(t.dataset.speak,S.view==='quiz'?S.q.lang:S.lang,t.dataset.kind==='ex'?settings.repEx:settings.repWord);
