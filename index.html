@@ -173,6 +173,9 @@ table.g td{font-weight:700}
 .rels>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
 .rels b{min-width:3.2em}
 .rel-row{display:flex;flex-wrap:wrap;gap:6px}
+.ghost.markall{background:#f6ff8f;box-shadow:inset 0 0 0 2px #dfe94e;color:var(--ink)}
+.ghost.markall.on{background:#fff;box-shadow:inset 0 0 0 2px #dfe94e}
+.ghost.markall.ask{background:#ffe1ec;box-shadow:inset 0 0 0 2px var(--pink-b);color:var(--pink-a)}
 #fab{position:fixed;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;flex-direction:column;align-items:center;gap:6px;
   background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:28px;padding:8px 8px 8px;box-shadow:0 6px 20px rgba(196,64,124,.22),inset 0 0 0 1px rgba(196,64,124,.12)}
 #fab[hidden]{display:none}
@@ -469,6 +472,10 @@ function patternBody(w){
       return '<button type="button" class="rel" data-speak="'+esc(x[0])+'" data-kind="word"><span class="ja">'+ruby(x[0],true)+'</span>'+(x[1]?' <small>'+esc(x[1])+'</small>':'')+'</button>';}).join('')+'</span></div>':'')+
       (w.head?'<div><b>표제어</b><span class="rel-row"><button type="button" class="rel" data-speak="'+esc(w.head)+'" data-kind="word"><span class="ja">'+ruby(w.head,true)+'</span>'+(w.headPron?' <small>'+esc(w.headPron)+'</small>':'')+'</button></span></div>':'')+'</div>':'')+
     '<div class="row" style="flex:none">'+speakBtn(w.word,'패턴 듣기')+'</div>';}
+function markAllHtml(shown){if(!shown.length)return '';
+  var allMarked=shown.every(function(o){return marks[key(S.lang,o.w)];});
+  return '<button type="button" class="ghost markall'+(allMarked?' on':'')+(S.unmarkAsk?' ask':'')+'" data-act="markall">'+
+    (allMarked?(S.unmarkAsk?'한 번 더 누르면 '+shown.length+'개 형광펜이 지워집니다':'전체 선택 해제 ('+shown.length+'개)'):'전체 선택 · 형광펜 칠하기 ('+shown.length+'개)')+'</button>';}
 function matchQ(w,q){return !q||(plain(w.word)+' '+kana(w.word)+' '+w.meaning+' '+w.pron+' '+plain(w.head||'')+' '+plain(w.example||'')).toLowerCase().indexOf(q)>=0;}
 function renderTabs(){
   [].forEach.call(document.querySelectorAll('#tab-lang button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.lang===S.lang));});
@@ -563,6 +570,7 @@ function viewList(){
   var on=function(k){return k==='all'?(!S.mark&&!anyPos()):k==='mark'?S.mark:!!S.pg[k];};
   if(chips.length>1)h+='<div class="chips" role="group" aria-label="'+(S.lang==='jp'?'테마':'품사')+' 선택 (여러 개 선택 가능)">'+chips.map(function(f){return '<button type="button" class="chip" data-pos="'+f[0]+'" aria-pressed="'+on(f[0])+'">'+f[1]+(f[0]==='all'?'':' <b>'+(cnt[f[0]]||0)+'</b>')+'</button>';}).join('')+'</div>';
   var allOpen=list.length>0&&list.every(function(w){return S.opened[key(S.lang,w)];});
+  h+='<div class="row" id="markall-row">'+markAllHtml(shown)+'</div>';
   if(S.mark)h+='<div class="row">'+(auto.on?
       '<button type="button" class="cta" data-act="pause">'+(auto.paused?'▶ 이어 읽기':'⏸ 일시 정지')+' ('+(auto.i+1)+' / '+list.length+')</button>'+
       '<button type="button" class="ghost" data-act="auto">■ 멈추기</button>':
@@ -912,6 +920,12 @@ app.addEventListener('click',function(e){
   var a=t.dataset.act;
   if(a==='auto')return auto.on?autoStop():autoStart();
   if(a==='pause')return autoPause();
+  if(a==='markall'){var q2=S.query.trim().toLowerCase(),SL=studyList().filter(function(w){return matchQ(w,q2);});
+    var allM=SL.length&&SL.every(function(w){return marks[key(S.lang,w)];});
+    clearTimeout(S.unmarkT);
+    if(!allM){SL.forEach(function(w){marks[key(S.lang,w)]=1;});S.unmarkAsk=false;save('vq.marks',marks);return render();}
+    if(!S.unmarkAsk){S.unmarkAsk=true;S.unmarkT=setTimeout(function(){S.unmarkAsk=false;if(S.view==='list')render();},4000);return render();}
+    autoHalt();SL.forEach(function(w){delete marks[key(S.lang,w)];});S.unmarkAsk=false;save('vq.marks',marks);return render();}
   if(a==='openall'){autoHalt();var L=studyList(),all=L.length&&L.every(function(w){return S.opened[key(S.lang,w)];});S.opened={};if(!all)L.forEach(function(w){S.opened[key(S.lang,w)]=1;});return render();}
   autoHalt();
   if(a==='start')startQuiz(studyList());
@@ -928,7 +942,8 @@ app.addEventListener('input',function(e){
   var id=e.target.id;
   if(id==='q-search'){S.query=e.target.value;var list=studyList(),q=S.query.trim().toLowerCase();
     var shown=list.map(function(w,i){return {w:w,i:i};}).filter(function(o){return matchQ(o.w,q);});
-    document.getElementById('grid').innerHTML=gridHtml(shown,list.length);}
+    document.getElementById('grid').innerHTML=gridHtml(shown,list.length);
+    var mr=document.getElementById('markall-row');if(mr){S.unmarkAsk=false;mr.innerHTML=markAllHtml(shown);}}
   else if(id==='in-pct'){settings.pct=+e.target.value;save('vq.settings',settings);document.getElementById('pct-out').textContent=pctText();}
   else if(id.indexOf('in-s-')===0){var pp=id.split('-');settings.sheets[pp[2]][+pp[3]]=e.target.value;save('vq.settings',settings);}
 });
