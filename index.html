@@ -155,6 +155,7 @@ table.fmt th{background:var(--mint-soft)}
 .chip{background:var(--surface);border-radius:999px;padding:9px 14px;font-weight:700;font-size:.9rem;box-shadow:var(--shadow);min-height:40px}
 .chip b{font-weight:500;opacity:.7;font-size:.8rem}
 .chip[aria-pressed="true"]{background:var(--ink);color:#fff}
+.chip.zero:not([aria-pressed="true"]){opacity:.5}
 .chip[data-pos="mark"]{background:#e6dcff;color:var(--ink)}
 .chip[data-pos="mark"][aria-pressed="true"]{background:#c4b0f2;color:var(--ink);box-shadow:inset 0 0 0 2px #9d85e0}
 .pos{display:inline-block;font-size:.72rem;font-weight:700;background:rgba(255,255,255,.7);color:var(--ink);border-radius:999px;padding:1px 8px;margin-right:6px;white-space:nowrap}
@@ -573,10 +574,10 @@ function viewList(){
     (data.src[S.lang]==='sample'?'<span class="sample-tag">샘플 단어</span>':'')+
     '</div><button type="button" class="cta" data-act="start"'+(list.length?'':' disabled')+'>퀴즈 시작</button></section>';
   var cnt={};baseList().forEach(function(w){var g=posGroup(posOf(S.lang,w));cnt[g]=(cnt[g]||0)+1;});
-  var chips=POS_FILTER[S.lang].filter(function(f){return f[0]==='all'||cnt[f[0]]||S.pg[f[0]];});
+  var chips=POS_FILTER[S.lang].filter(function(f){return f[0]!=='etc'||cnt.etc||S.pg.etc;});
   cnt.mark=markedList().length;
   var on=function(k){return k==='all'?(!S.mark&&!anyPos()):k==='mark'?S.mark:!!S.pg[k];};
-  if(chips.length>1)h+='<div class="chips" role="group" aria-label="'+(S.lang==='jp'?'테마':'품사')+' 선택 (여러 개 선택 가능)">'+chips.map(function(f){return '<button type="button" class="chip" data-pos="'+f[0]+'" aria-pressed="'+on(f[0])+'">'+f[1]+(f[0]==='all'?'':' <b>'+(cnt[f[0]]||0)+'</b>')+'</button>';}).join('')+'</div>';
+  if(chips.length>1)h+='<div class="chips" role="group" aria-label="'+(S.lang==='jp'?'테마':'품사')+' 선택 (여러 개 선택 가능)">'+chips.map(function(f){return '<button type="button" class="chip'+(f[0]!=='all'&&!cnt[f[0]]?' zero':'')+'" data-pos="'+f[0]+'" aria-pressed="'+on(f[0])+'">'+f[1]+(f[0]==='all'?'':' <b>'+(cnt[f[0]]||0)+'</b>')+'</button>';}).join('')+'</div>';
   var allOpen=list.length>0&&list.every(function(w){return S.opened[key(S.lang,w)];});
   h+='<div class="duo"><button type="button" class="chip mark-btn" data-pos="mark" aria-pressed="'+!!S.mark+'"'+(cnt.mark?'':' disabled')+'>'+
       '<span class="mb-ic" aria-hidden="true">🎧</span>형광펜 카드 듣기 <b>'+cnt.mark+'</b></button>'+
