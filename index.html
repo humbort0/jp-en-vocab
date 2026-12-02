@@ -173,9 +173,17 @@ table.g td{font-weight:700}
 .rels>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
 .rels b{min-width:3.2em}
 .rel-row{display:flex;flex-wrap:wrap;gap:6px}
-.ghost.markall{background:#f6ff8f;box-shadow:inset 0 0 0 2px #dfe94e;color:var(--ink)}
-.ghost.markall.on{background:#fff;box-shadow:inset 0 0 0 2px #dfe94e}
-.ghost.markall.ask{background:#ffe1ec;box-shadow:inset 0 0 0 2px var(--pink-b);color:var(--pink-a)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.duo .chip.mark-btn,.duo .markall{width:100%;min-height:50px;border-radius:999px;padding:10px 12px;font-weight:800;font-size:.92rem;display:flex;align-items:center;justify-content:center;gap:6px;line-height:1.25;word-break:keep-all;text-align:center}
+.duo .mark-btn{box-shadow:var(--shadow)}
+.duo .mark-btn[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #9d85e0,var(--shadow)}
+.duo .mark-btn:disabled{opacity:.55}
+.duo b{font-weight:600;opacity:.75;font-size:.82rem}
+.duo .mb-ic{font-size:1rem}
+.markall{background:#f6ff8f;box-shadow:inset 0 0 0 2px #dfe94e,var(--shadow);color:var(--ink)}
+.markall.on{background:#fffde0}
+.markall.ask{background:#ffe1ec;box-shadow:inset 0 0 0 2px var(--pink-b);color:var(--pink-a)}
+.markall:disabled{opacity:.5}
 #fab{position:fixed;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;flex-direction:column;align-items:center;gap:6px;
   background:rgba(255,255,255,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:28px;padding:8px 8px 8px;box-shadow:0 6px 20px rgba(196,64,124,.22),inset 0 0 0 1px rgba(196,64,124,.12)}
 #fab[hidden]{display:none}
@@ -472,10 +480,10 @@ function patternBody(w){
       return '<button type="button" class="rel" data-speak="'+esc(x[0])+'" data-kind="word"><span class="ja">'+ruby(x[0],true)+'</span>'+(x[1]?' <small>'+esc(x[1])+'</small>':'')+'</button>';}).join('')+'</span></div>':'')+
       (w.head?'<div><b>표제어</b><span class="rel-row"><button type="button" class="rel" data-speak="'+esc(w.head)+'" data-kind="word"><span class="ja">'+ruby(w.head,true)+'</span>'+(w.headPron?' <small>'+esc(w.headPron)+'</small>':'')+'</button></span></div>':'')+'</div>':'')+
     '<div class="row" style="flex:none">'+speakBtn(w.word,'패턴 듣기')+'</div>';}
-function markAllHtml(shown){if(!shown.length)return '';
-  var allMarked=shown.every(function(o){return marks[key(S.lang,o.w)];});
-  return '<button type="button" class="ghost markall'+(allMarked?' on':'')+(S.unmarkAsk?' ask':'')+'" data-act="markall">'+
-    (allMarked?(S.unmarkAsk?'한 번 더 누르면 '+shown.length+'개 형광펜이 지워집니다':'전체 선택 해제 ('+shown.length+'개)'):'전체 선택 · 형광펜 칠하기 ('+shown.length+'개)')+'</button>';}
+function markAllHtml(shown){
+  var n=shown.length,allMarked=n>0&&shown.every(function(o){return marks[key(S.lang,o.w)];});
+  return '<button type="button" class="markall'+(allMarked?' on':'')+(S.unmarkAsk?' ask':'')+'" data-act="markall"'+(n?'':' disabled')+'>'+
+    (allMarked?(S.unmarkAsk?'한 번 더 누르면 '+n+'개 해제':'✓ 전체 선택 해제 <b>'+n+'</b>'):'<span class="mb-ic" aria-hidden="true">🖍</span>전체 선택 칠하기 <b>'+n+'</b>')+'</button>';}
 function matchQ(w,q){return !q||(plain(w.word)+' '+kana(w.word)+' '+w.meaning+' '+w.pron+' '+plain(w.head||'')+' '+plain(w.example||'')).toLowerCase().indexOf(q)>=0;}
 function renderTabs(){
   [].forEach.call(document.querySelectorAll('#tab-lang button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.lang===S.lang));});
@@ -566,11 +574,13 @@ function viewList(){
     '</div><button type="button" class="cta" data-act="start"'+(list.length?'':' disabled')+'>퀴즈 시작</button></section>';
   var cnt={};baseList().forEach(function(w){var g=posGroup(posOf(S.lang,w));cnt[g]=(cnt[g]||0)+1;});
   var chips=POS_FILTER[S.lang].filter(function(f){return f[0]==='all'||cnt[f[0]]||S.pg[f[0]];});
-  cnt.mark=markedList().length;if(cnt.mark)chips.push(['mark','형광펜']);
+  cnt.mark=markedList().length;
   var on=function(k){return k==='all'?(!S.mark&&!anyPos()):k==='mark'?S.mark:!!S.pg[k];};
   if(chips.length>1)h+='<div class="chips" role="group" aria-label="'+(S.lang==='jp'?'테마':'품사')+' 선택 (여러 개 선택 가능)">'+chips.map(function(f){return '<button type="button" class="chip" data-pos="'+f[0]+'" aria-pressed="'+on(f[0])+'">'+f[1]+(f[0]==='all'?'':' <b>'+(cnt[f[0]]||0)+'</b>')+'</button>';}).join('')+'</div>';
   var allOpen=list.length>0&&list.every(function(w){return S.opened[key(S.lang,w)];});
-  h+='<div class="row" id="markall-row">'+markAllHtml(shown)+'</div>';
+  h+='<div class="duo"><button type="button" class="chip mark-btn" data-pos="mark" aria-pressed="'+!!S.mark+'"'+(cnt.mark?'':' disabled')+'>'+
+      '<span class="mb-ic" aria-hidden="true">🎧</span>형광펜 카드 듣기 <b>'+cnt.mark+'</b></button>'+
+    '<div id="markall-row">'+markAllHtml(shown)+'</div></div>';
   if(S.mark)h+='<div class="row">'+(auto.on?
       '<button type="button" class="cta" data-act="pause">'+(auto.paused?'▶ 이어 읽기':'⏸ 일시 정지')+' ('+(auto.i+1)+' / '+list.length+')</button>'+
       '<button type="button" class="ghost" data-act="auto">■ 멈추기</button>':
