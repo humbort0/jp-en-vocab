@@ -60,7 +60,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .search svg{flex:none;color:var(--mint-deep)}
 .search input{flex:1;border:0;background:none;padding:14px 0;min-width:0;outline:none}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.card{border-radius:var(--radius);background:var(--grey);color:var(--grey-ink)}
+.card{position:relative;border-radius:var(--radius);background:var(--grey);color:var(--grey-ink)}
+.card-no{position:absolute;top:7px;right:13px;font-size:.68rem;font-weight:600;line-height:1;color:rgba(40,40,50,.32);pointer-events:none;font-variant-numeric:tabular-nums}
 .card.ok{background:var(--mint);color:var(--ink)}
 .card.retry{background:var(--cream);color:var(--ink)}
 .card.mark{background:#f6ff8f;color:var(--ink);box-shadow:inset 0 0 0 2px #dfe94e}
@@ -610,9 +611,11 @@ function viewList(){
 function gridHtml(shown,total){
   if(!total)return '<p class="empty">'+(S.lang==='jp'?'아직 패턴이 없습니다. 위의 시트 연결·설정에서 시트를 불러오세요.':'이 난이도에는 아직 단어가 없습니다. 위의 시트 연결·설정에서 단어장을 불러오세요.')+'</p>';
   if(!shown.length)return '<p class="empty">검색 결과가 없습니다.</p>';
+  var pos={};if(!S.mark)words().forEach(function(w,i){var kk=key(S.lang,w);if(!(kk in pos))pos[kk]=i+1;});
   return shown.map(function(o){
     var w=o.w,st=statusOf(S.lang,w),k=key(S.lang,w),open=!!S.opened[k];
-    var h='<article class="card '+st+(marks[k]?' mark':'')+(open?' open':'')+'"><div class="card-head"><button type="button" class="card-main" data-mark="'+esc(k)+'" aria-pressed="'+!!marks[k]+'">'+
+    var no=S.mark?o.i+1:(pos[k]||o.i+1);
+    var h='<article class="card '+st+(marks[k]?' mark':'')+(open?' open':'')+'"><span class="card-no" aria-hidden="true">'+no+'</span><div class="card-head"><button type="button" class="card-main" data-mark="'+esc(k)+'" aria-pressed="'+!!marks[k]+'">'+
       '<span>'+wordHtml(w,S.lang,settings.showReading)+'</span>'+
       (S.lang==='en'&&w.pron&&settings.showReading?'<span class="pron"> ['+esc(w.pron)+']</span>':'')+
       '<span class="sub" style="display:block">'+posBadge(S.lang,w)+esc(w.meaning)+'</span></button>'+
