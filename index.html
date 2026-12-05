@@ -968,9 +968,9 @@ function jmBody(w,k){
         '<div class="conj"><b>바꾼 부분</b><ul>'+changed.map(function(i){var a=w.swaps[i][st.pick[i]];if(a.tip&&a.tip.indexOf('👍')===0)bests.push(a);
           return '<li><span class="ja">'+ruby(ch[i].jp,true)+'</span> → <b class="ja">'+ruby(a.jp,true)+'</b> ('+esc(a.ko)+')'+(a.tip&&a.tip.indexOf('👍')!==0?'<br><small>'+ruby(a.tip,true)+'</small>':'')+'</li>';}).join('')+'</ul></div>';
       var tips=[];ch.forEach(function(c,i){(w.swaps[i]||[]).forEach(function(o){if(o.tip&&o.tip.indexOf('👍')===0&&st.pick[i]==null)tips.push(o);});});
-      h+='<div class="conj sx-best"><b>👍 Best 표현</b>'+(bests.length?bests.map(function(a){return '<p>'+ruby(a.tip.replace('👍','').trim(),true)+'</p>';}).join(''):changed.length>=3?'<p>여러 곳을 바꾼 문장의 Best 표현은 아래 <b><span class="ok-chk">✔</span> AI에게 확인받기</b>로 물어보면 자세히 알려 줘요.</p>':'<p>지금 고른 조합이 이 장면에서 그대로 자연스러워요. 원래 문장 「<span class="ja">'+ruby(w.word,true)+'</span>」와 비교해 소리 내어 읽어 보세요.</p>')+
-        tips.map(function(a){return '<p>💡 <span class="ja">'+ruby(a.jp,true)+'</span>: '+ruby(a.tip.replace('👍','').trim(),true)+'</p>';}).join('')+'</div>'+
-        '<p class="note" style="margin:0">보기에는 이 문장에 넣어도 말이 되도록 미리 검토한 표현만 들어 있어요. 원래 해석: '+esc(w.meaning)+'</p>';
+      var bestIn=(bests.length?bests.map(function(a){return '<p>'+ruby(a.tip.replace('👍','').trim(),true)+'</p>';}).join(''):changed.length>=3?'':'<p>지금 고른 조합이 이 장면에서 그대로 자연스러워요. 원래 문장 「<span class="ja">'+ruby(w.word,true)+'</span>」와 비교해 소리 내어 읽어 보세요.</p>')+
+        tips.map(function(a){return '<p>💡 <span class="ja">'+ruby(a.jp,true)+'</span>: '+ruby(a.tip.replace('👍','').trim(),true)+'</p>';}).join('');
+      if(bestIn)h+='<div class="conj sx-best"><b>👍 Best 표현</b>'+bestIn+'</div>';
     }
     h+='</div>';
   }
