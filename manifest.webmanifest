@@ -1,7 +1,7 @@
 {
- "name": "Vocab 단어 암기장",
- "short_name": "Vocab",
- "description": "구글 시트 단어장으로 푸는 일본어·영어 뜻 맞히기 퀴즈",
+ "name": "언어 디딤 Vocab",
+ "short_name": "언어 디딤",
+ "description": "일본어 단어·패턴·문장, 영어 단어를 구글 시트로 공부하는 앱",
  "start_url": ".",
  "scope": ".",
  "display": "standalone",
