@@ -226,6 +226,11 @@ table.g td{font-weight:700}
 .sx-chain i{font-style:normal;color:#178a62}
 .sx-best p{margin:6px 0 0;line-height:1.7}
 .set-h{margin:14px 0 4px;font-size:1rem}
+.sx-v.warn{color:#b26a00;font-weight:700;font-size:.92rem;line-height:1.6}
+.sx-ai{background:#f4fbfa;border-radius:14px;padding:6px 12px 12px}
+.sx-ai summary{font-weight:800;color:#2d7f78}
+.sx-free{width:100%;min-height:84px;border-radius:12px;border:1.5px solid var(--mint);padding:10px;font-size:1rem;line-height:1.7;background:#fff;box-sizing:border-box;margin:6px 0 8px}
+.ai-btn{border-radius:999px;padding:10px 16px;font-weight:800;background:linear-gradient(135deg,#7cc9c2,#9ed8d4);color:#123}
 .q-ko{font-size:1.2rem;font-weight:800;line-height:1.6;text-align:center}
 .js-choices .choice{text-align:left;line-height:2;font-size:1.02rem;padding:10px 14px}
 .duo{display:grid;grid-template-columns:1fr;gap:10px}
@@ -404,9 +409,9 @@ if(!settings.sheets||!settings.sheets.ja||!settings.sheets.en){
 if(settings.sheets.en.length<4)settings.sheets.en[3]=IDIOM_SHEET;
 var PATTERN_SHEET=SHEET_BASE+'1UgWfjIAzo5JxDjwtV4J-9svTLTYpQkxd6Brf0x8zjx8';
 if(!settings.sheets.jp||!settings.sheets.jp.length)settings.sheets.jp=[PATTERN_SHEET];
-var SENT_SHEET=SHEET_BASE+'1EGJjIvPRyJb6WDGTAfMYg3-NGqJmOrF1og4gYz9Qo_8',MIX_SHEET=SHEET_BASE+'1D2DFiSz0tS5epKZT-pOxLxkn_lsdVW_X_iS2fWYbuuI';
+var SENT_SHEET=SHEET_BASE+'1EGJjIvPRyJb6WDGTAfMYg3-NGqJmOrF1og4gYz9Qo_8',MIX_SHEET=SHEET_BASE+'1vYxKXKdjuJptDIZKmsjyCVwfxhQwUFs5GG6cklKw5g0';
 if(!settings.sheets.js||!settings.sheets.js.length)settings.sheets.js=[SENT_SHEET];
-if(!settings.sheets.jm||!settings.sheets.jm.length)settings.sheets.jm=[MIX_SHEET];
+if(!settings.sheets.jm||!settings.sheets.jm.length||/1D2DFiSz0tS5epKZT/.test(settings.sheets.jm[0]||''))settings.sheets.jm=[MIX_SHEET];
 var SHEET_MOVED={"1qXBu21miZHrodZ8KWceHk-gAxIfZW3f6buABMWIbUlg": "13IJBgDOOUaMZRI7N8hpxJ5gNSNyo-QeyzfETDCyBRsQ", "1O_tJdRKx3vhOGCQwBdXteyYTl1PImatondaGF5AHERM": "1GGUs9Lhr2yt57NQ5gwtnWYEcV-rGll1xhPSYDKSt8_8", "1RZ2PfIBj1bBnf7jg65og3jyZshOnQi4P0CY4gk85Ew8": "1sThQFi0pGI_RT0p7jzAmlRpwUpekABdqCoF8YHm4dJk", "1ltp3GVGaclu_jtoakX_9SOZVGA_nCMMAN8RQhypozuo": "1GnM2ukGxmcIVAcw9qDHleORLdZCeHcPvkHMrrEJsdBk", "1EjfnFGD8vqrz-5epZVEiuJqyGl0LC-0pDqll669rSMA": "1W2ewtTUhUjYpmGGQhXFVsYmtuZNRf7BtTCj-Om9SKiA", "1egVy75b97A9mxnUN36sQ77I7Megp9m07bJf9m2x71uU": "19eJFLHtee1r2hEPM48YGEoSsPtXhDFnW6i_D8UdKwWU", "1l8JDF9EJ6LNJNtzdQtNLG_EfudOX_Cfq_7chCvQRgz8": "19IebN8mnkU_ubIjDIYPXBtRqeLYAeiIkxW2NELgFuXU"};
 ['ja','en'].forEach(function(l){settings.sheets[l]=settings.sheets[l].map(function(u){var m=/\/d\/([\w-]{20,})/.exec(u||'');return m&&SHEET_MOVED[m[1]]?SHEET_BASE+SHEET_MOVED[m[1]]:u;});});
 var progress=load('vq.progress',{});
@@ -727,6 +732,24 @@ function tplOf(w){if(w._tpl)return w._tpl;
 function jmState(w,k){var st=S.jm[k];if(!st){var first=-1;(w.chips||[]).some(function(c,i){if(w.swaps[i]){first=i;return true;}});st=S.jm[k]={sel:first,pick:{},checked:false};}return st;}
 function jmChip(w,st,i){var o=st.pick[i];return o!=null&&w.swaps[i]&&w.swaps[i][o]?{jp:w.swaps[i][o].jp,ko:w.swaps[i][o].ko,note:'',g:0,alt:w.swaps[i][o]}:w.chips[i];}
 function jmSentence(w,st){return tplOf(w).map(function(t){return t.t!=null?t.t:jmChip(w,st,t.c).jp;}).join('');}
+function aiPrompt(w,mine,changes){
+  return '일본어 문장을 검토해 주세요.\n\n[원래 문장]\n'+plain(w.word)+'\n('+w.meaning+')\n\n[내가 바꿔 만든 문장]\n'+plain(mine)+'\n'+
+    (changes?'\n[바꾼 부분]\n'+changes+'\n':'')+
+    '\n1. 문법적으로 맞는지, 일본인이 듣기에 자연스러운지 판단해 주세요.\n2. 한국어로 무슨 뜻인지 해석해 주세요.\n3. 어색하거나 틀린 곳이 있으면 이유와 함께 고쳐 주세요.\n4. 같은 뜻을 더 자연스럽게 말하는 Best 표현을 2~3개, 요미가나(한자 읽기)와 함께 알려 주세요.';}
+function jmChanges(w,st){return Object.keys(st.pick).filter(function(i){return st.pick[i]!=null;}).map(function(i){var a=w.swaps[i][st.pick[i]];return '- '+plain(w.chips[i].jp)+' → '+plain(a.jp)+' ('+a.ko+')';}).join('\n');}
+function aiBox(w,k,st,ns){
+  var txt=st.free!=null?st.free:plain(ns);
+  return '<details class="more sx-ai"'+(st.aiOpen?' open':'')+' data-k="'+esc(k)+'"><summary>🤖 AI에게 확인받기 · 보기에 없는 표현으로 직접 고쳐 쓰기</summary>'+
+    '<p class="note">아래 칸의 문장을 마음대로 고쳐 쓴 뒤 버튼을 누르면, 검토를 부탁하는 질문이 만들어져 AI 앱(또는 웹)이 열려요. 열리지 않거나 질문이 비어 있으면 <b>질문 복사</b>를 눌러 붙여 넣으세요.</p>'+
+    '<textarea class="sx-free ja" data-free="'+esc(k)+'" spellcheck="false">'+esc(txt)+'</textarea>'+
+    '<div class="row" style="flex:none"><button type="button" class="ai-btn" data-ai="claude" data-k="'+esc(k)+'">Claude에게 묻기</button>'+
+    '<button type="button" class="ai-btn" data-ai="gpt" data-k="'+esc(k)+'">ChatGPT에게 묻기</button>'+
+    '<button type="button" class="ghost" data-ai="copy" data-k="'+esc(k)+'">질문 복사</button></div>'+
+    (S.copied===k?'<p class="note" style="margin:0;color:#178a62">✓ 질문을 복사했어요. AI 앱에 붙여 넣으세요.</p>':'')+'</details>';}
+function copyText(t){
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(t).then(function(){return true;},function(){return fallbackCopy(t);});}}catch(e){}
+  return Promise.resolve(fallbackCopy(t));}
+function fallbackCopy(t){try{var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=document.execCommand('copy');document.body.removeChild(ta);return ok;}catch(e){return false;}}
 function jmBody(w,k){
   var st=jmState(w,k),ch=w.chips||[],nSw=Object.keys(w.swaps).length;
   var h='<p class="sx-guide">'+(nSw?'<b>점선 카드 '+nSw+'곳</b>을 눌러 다른 표현으로 바꿔 끼워 보세요. 조사·형용사·동사 모두 바꿀 수 있어요.':'이 문장은 바꿔 끼울 보기가 없어요.')+'</p>';
@@ -744,7 +767,7 @@ function jmBody(w,k){
     if(!changed.length){h+='<p class="sx-v">아직 바꾼 곳이 없어요. 점선 카드를 눌러 표현을 바꿔 보세요.</p><div class="ex"><div class="ex-s ja">'+ruby(w.word,true)+'</div><div class="ex-t">'+esc(w.meaning)+'</div></div>';}
     else{
       var bests=[];
-      h+='<p class="sx-v ok">✓ 자연스러운 문장이에요</p><div class="ex"><div class="ex-s ja">'+ruby(ns,true)+'</div>'+
+      h+=(changed.length>=3?'<p class="sx-v warn">⚠ '+changed.length+'곳을 함께 바꿨어요. 하나하나는 검토된 표현이지만, 조합까지 자연스러운지는 아래 🤖 AI 확인으로 한 번 더 검토해 보세요.</p>':'<p class="sx-v ok">✓ 자연스러운 문장이에요</p>')+'<div class="ex"><div class="ex-s ja">'+ruby(ns,true)+'</div>'+
         '<div class="ex-t">조각 뜻: '+ch.map(function(c,i){return esc(jmChip(w,st,i).ko);}).join(' / ')+'</div></div>'+
         '<div class="conj"><b>바꾼 부분</b><ul>'+changed.map(function(i){var a=w.swaps[i][st.pick[i]];if(a.tip&&a.tip.indexOf('👍')===0)bests.push(a);
           return '<li><span class="ja">'+ruby(ch[i].jp,true)+'</span> → <b class="ja">'+ruby(a.jp,true)+'</b> ('+esc(a.ko)+')'+(a.tip&&a.tip.indexOf('👍')!==0?'<br><small>'+ruby(a.tip,true)+'</small>':'')+'</li>';}).join('')+'</ul></div>';
@@ -755,6 +778,7 @@ function jmBody(w,k){
     }
     h+='</div>';
   }
+  h+=aiBox(w,k,st,ns);
   return h;}
 function gridHtml(shown,total){
   if(!total)return '<p class="empty">'+(isSent(S.lang)?'아직 문장이 없습니다. 위의 시트 연결·설정에서 시트를 불러오세요.':S.lang==='jp'?'아직 패턴이 없습니다. 위의 시트 연결·설정에서 시트를 불러오세요.':'이 난이도에는 아직 단어가 없습니다. 위의 시트 연결·설정에서 단어장을 불러오세요.')+'</p>';
@@ -925,7 +949,7 @@ var MANUAL=[
  ['처음 시작하기','<ul><li>주소 <b>humbort0.github.io/jp-en-vocab</b> 를 휴대폰 크롬에서 열고 메뉴의 “홈 화면에 추가(앱 설치)”를 누르면 앱처럼 쓸 수 있어요.</li><li>맨 위 탭에서 공부할 것을 고릅니다 — <b>일단어</b>(일본어 단어) · <b>일 패턴</b>(일본어 패턴) · <b>일문짱</b>(일본어 문장 맞추기) · <b>일문섞</b>(문장 바꿔 만들기) · <b>영어</b>.</li><li>일단어·영어는 그 아래에서 초급·중급·고급(영어는 숙어까지)을 고릅니다.</li><li>새 기능이 안 보이면 새로고침하거나 앱을 완전히 닫았다 다시 여세요.</li></ul>'],
  ['카드 보는 법','<ul><li>카드를 <b>한 번 누르면 노란 형광펜</b>, 다시 누르면 지워져요.</li><li>오른쪽 <b>⌄</b>를 누르면 카드가 펼쳐집니다. 일본어·예문·활용형·단어는 누르면 소리로 읽어 줘요.</li><li>오른쪽 위 작은 숫자는 그 목록에서 몇 번째인지 나타냅니다.</li><li>위의 <b>품사·테마·장면 버튼</b>(명사·동사…, 식당·쇼핑…, 첫인사·카페에서…)을 여러 개 함께 눌러 원하는 것만 볼 수 있어요. 0개인 버튼은 흐리게 보여요.</li></ul>'],
  ['일문짱 — 문장 완성하기','<ul><li>닫힌 카드에는 일본어 문장(요미가나)과 한국어 해석이 한 줄씩 보여요.</li><li>펼치면 문장이 <b>분석 카드</b>로 쪼개져 나오는데, 아래 칸의 <b>한국어 뜻만</b> 보이고 위 칸의 일본어는 “?”로 가려져 있어요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 순서대로 채우세요. 맞히면 소리로 읽어 주고, 그 칸의 변화 설명(예: 気楽だ → 気楽に)이 나타나요. 틀리면 칸이 흔들려요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>(문법 규칙과 변화 줄)이 보입니다. <b>다시 풀기</b>로 처음부터, <b>정답 보기</b>로 바로 확인할 수 있어요.</li><li><b>문장 듣기</b>를 누르면 읽는 부분의 분석 카드가 민트색으로 커지고, 맞힌 분석 카드를 누르면 그 조각만 읽어 줘요.</li><li><b>퀴즈 시작</b>: 한국어 문장을 보고, 조사·끝말·단어가 살짝 다른 비슷한 일본어 문장 4개 중에서 정답을 고르는 문제가 나와요.</li><li>초록 카드는 원형에서 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li></ul>'],
- ['일문섞 — 바꿔 끼워 새 문장 만들기','<ul><li>1~88번 문장이 분석 카드로 다 보이는 상태로 열려요.</li><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 처음엔 첫 번째 자리의 보기가 열려 있고, 다른 점선 카드를 누르면 그 자리의 보기가 나와요.</li><li>보기를 누르면 카드가 그 표현으로 바뀌고(노란 카드) 소리로 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li><b>🔍 문장 확인</b>을 누르면 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li>보기는 이 문장에 넣어도 말이 되도록 미리 검토해 둔 표현만 들어 있어서, 어떻게 조합해도 자연스러운 문장이 돼요. (앱이 인터넷 검색을 하는 것은 아니에요.)</li></ul>'],
+ ['일문섞 — 바꿔 끼워 새 문장 만들기','<ul><li>1~88번 문장이 분석 카드로 다 보이는 상태로 열려요.</li><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 처음엔 첫 번째 자리의 보기가 열려 있고, 다른 점선 카드를 누르면 그 자리의 보기가 나와요.</li><li>보기를 누르면 카드가 그 표현으로 바뀌고(노란 카드) 소리로 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li><b>🔍 문장 확인</b>을 누르면 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li>점선 카드는 문장의 대부분 조각(명사·조사·형용사·동사 끝말·접속 표현)에 있어서, 여러 곳을 함께 바꾸면 문장 구조가 꽤 달라져요. 보기 하나하나는 그 자리에 넣어도 말이 되도록 미리 검토해 둔 표현이에요.</li><li>여러 곳을 함께 바꿨거나 보기에 없는 표현을 쓰고 싶으면 <b>🤖 AI에게 확인받기</b>를 펼쳐 문장을 직접 고쳐 쓴 뒤 <b>Claude에게 묻기 / ChatGPT에게 묻기</b>를 누르세요. 검토 질문(원래 문장·내 문장·바꾼 부분·Best 표현 요청)이 자동으로 만들어져 열리고, 동시에 복사돼서 안 열리면 붙여 넣기만 하면 돼요.</li></ul>'],
  ['형광펜 · 전체 선택','<ul><li><b>전체 선택</b> 스위치를 켜면 지금 보이는 카드(난이도·버튼·검색 기준)에 모두 형광펜이 칠해져요.</li><li>끌 때는 실수를 막기 위해 <b>두 번</b> 밀어야 해요.</li></ul>'],
  ['형광펜 카드 듣기 · 자동 읽기','<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 동시에 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>: 카드를 하나씩 펼쳐 읽고 닫은 뒤 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문 · 일 패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: <b>분석 카드를 하나씩</b> 읽고 → 전체 문장을 읽어요. 읽는 부분의 분석 카드가 <b>민트색 테두리로 살짝 커져요</b>(커지는 건 설정에서 끌 수 있어요). (설정하면 마지막에 📘 해설도 읽어요)</li><li>반복 횟수는 아래 학습 설정에서 정해요. 단어·예문 반복 횟수, 그리고 <b>문장 카드 한 장을 읽는 횟수</b>와 <b>해설도 읽기</b>가 있어요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>'],
  ['따라다니는 버튼 · 책갈피(Pin)','<ul><li>형광펜 카드 듣기를 켜면 오른쪽 아래에 반투명 버튼이 떠서 스크롤해도 따라다녀요. <b>큰 버튼</b> 시작·일시 정지·이어 읽기 / <b>◀ ▶</b> 이전·다음 / <b>■</b> 멈추기 / 위의 <b>숫자</b>를 누르면 지금 카드로 이동. 손가락으로 끌어 옮길 수 있고 위치는 저장돼요.</li><li>자동 읽기를 하면 읽는 카드에 <b>Pin</b>이 자동으로 꽂혀서, 앱을 완전히 껐다 켜도 그 카드부터 이어 읽어요. 카드 오른쪽 위 동그란 Pin을 눌러 직접 꽂거나 뺄 수도 있어요.</li><li>시작 순서: Pin 카드 → 펼쳐 둔 카드 → 처음부터. 끝까지 다 읽으면 Pin이 빠져요.</li></ul>'],
@@ -1090,7 +1114,7 @@ function doFetch(){
       lines.push(label+': 불러오지 못했습니다. '+(e&&e.message&&!/fetch|network|load/i.test(e.message)?e.message:'시트 공유가 “링크가 있는 모든 사용자”인지 확인하세요. Claude 안에서 열었다면 외부 연결이 막혀 있습니다.'));});
   })).then(function(){
     LANGS.forEach(function(l){if(got[l]){data[l]=next[l];data.src[l]='sheet';}});
-    if(ok)data.v=4;
+    if(ok)data.v=5;
     save('vq.data',data);lines.sort();S.status={ok:ok,text:lines.join('\n')};render();});
 }
 function doPaste(){
@@ -1254,7 +1278,13 @@ app.addEventListener('click',function(e){var t=e.target.closest('.tg');if(!t||t.
   var sw=t.querySelector('.sw');if(sw&&!t.classList.contains('ask'))sw.classList.toggle('on');
   setTimeout(function(){t.dataset.anim='1';t.click();},200);},true);
 app.addEventListener('click',function(e){
-  var t=e.target.closest('[data-speak],[data-open],[data-choice],[data-act],[data-pos],[data-mark],[data-bm],[data-pk],[data-jsact],[data-jmslot],[data-jmpick],[data-jmact],[data-sentspeak],[data-chipspeak]');if(!t)return;
+  var t=e.target.closest('[data-speak],[data-open],[data-choice],[data-act],[data-pos],[data-mark],[data-bm],[data-pk],[data-jsact],[data-jmslot],[data-jmpick],[data-jmact],[data-sentspeak],[data-chipspeak],[data-ai]');if(!t)return;
+  if(t.dataset.ai!=null){var ak=t.dataset.k,aw=words().filter(function(x){return key(S.lang,x)===ak;})[0];if(!aw)return;
+    var ast=jmState(aw,ak),ta=app.querySelector('textarea[data-free="'+cssq(ak)+'"]'),mine=ta?ta.value.trim():plain(jmSentence(aw,ast));
+    var pr=aiPrompt(aw,mine,jmChanges(aw,ast));ast.aiOpen=true;
+    if(t.dataset.ai==='copy'){copyText(pr).then(function(){S.copied=ak;render();setTimeout(function(){if(S.copied===ak){S.copied=null;render();}},4000);});return;}
+    copyText(pr);var url=t.dataset.ai==='claude'?'https://claude.ai/new?q='+encodeURIComponent(pr):'https://chatgpt.com/?q='+encodeURIComponent(pr);
+    try{window.open(url,'_blank','noopener');}catch(e){location.href=url;}return;}
   if(t.dataset.pk!=null||t.dataset.jsact!=null||t.dataset.jmslot!=null||t.dataset.jmpick!=null||t.dataset.jmact!=null||t.dataset.sentspeak!=null||t.dataset.chipspeak!=null){
     var kk=t.dataset.k,ww=words().filter(function(x){return key(S.lang,x)===kk;})[0];if(!ww)return;
     if(t.dataset.sentspeak!=null){if(!auto.paused)autoHalt();return speakSentence(kk,ww,S.lang==='jm'?jmState(ww,kk):null);}
@@ -1267,10 +1297,10 @@ app.addEventListener('click',function(e){
     if(t.dataset.jsact==='again'){delete S.js[kk];return render();}
     var sm=jmState(ww,kk);
     if(t.dataset.jmslot!=null){sm.sel=+t.dataset.jmslot;sm.checked=false;return render();}
-    if(t.dataset.jmpick!=null){var o=+t.dataset.jmpick;if(o<0)delete sm.pick[sm.sel];else sm.pick[sm.sel]=o;sm.checked=false;
+    if(t.dataset.jmpick!=null){var o=+t.dataset.jmpick;if(o<0)delete sm.pick[sm.sel];else sm.pick[sm.sel]=o;sm.checked=false;sm.free=null;
       var oj=o<0?ww.chips[sm.sel].jp:ww.swaps[sm.sel][o].jp;speak(oj,'ja',1);return render();}
     if(t.dataset.jmact==='check'){sm.checked=true;render();var r=app.querySelector('.card[data-k="'+(window.CSS&&CSS.escape?CSS.escape(kk):kk)+'"] .sx-res');if(r&&r.scrollIntoView)try{r.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(e2){}return;}
-    if(t.dataset.jmact==='reset'){sm.pick={};sm.checked=false;return render();}
+    if(t.dataset.jmact==='reset'){sm.pick={};sm.checked=false;sm.free=null;return render();}
     return;}
   if(t.dataset.bm!=null){var bk=t.dataset.bm;bmSet(bmGet()===bk?null:bk);return render();}
   if(t.dataset.mark!=null){var mk=t.dataset.mark;if(marks[mk])delete marks[mk];else marks[mk]=1;save('vq.marks',marks);return render();}
@@ -1304,8 +1334,10 @@ app.addEventListener('click',function(e){
   else if(a==='sample'){data={ja:SAMPLE.ja,en:SAMPLE.en,jp:data.jp,js:data.js,jm:data.jm,v:data.v,src:{ja:'sample',en:'sample',jp:data.src.jp,js:data.src.js,jm:data.src.jm}};save('vq.data',data);S.status={ok:true,text:'샘플 단어로 되돌렸습니다.'};render();}
   else if(a==='reset'){if(S.confirmReset){progress={};save('vq.progress',progress);S.confirmReset=false;S.status={ok:true,text:'학습 기록을 지웠습니다.'};}else S.confirmReset=true;render();}
 });
+app.addEventListener('toggle',function(e){var d=e.target;if(d.classList&&d.classList.contains('sx-ai')){var dk=d.dataset.k,dw=words().filter(function(x){return key(S.lang,x)===dk;})[0];if(dw)jmState(dw,dk).aiOpen=d.open;}},true);
 app.addEventListener('input',function(e){
   var id=e.target.id;
+  if(e.target.dataset&&e.target.dataset.free!=null){var fk=e.target.dataset.free,fw=words().filter(function(x){return key(S.lang,x)===fk;})[0];if(fw)jmState(fw,fk).free=e.target.value;return;}
   if(id==='q-search'){S.query=e.target.value;var list=studyList(),q=S.query.trim().toLowerCase();
     var shown=list.map(function(w,i){return {w:w,i:i};}).filter(function(o){return matchQ(o.w,q);});
     document.getElementById('grid').innerHTML=gridHtml(shown,list.length);
@@ -1324,7 +1356,7 @@ app.addEventListener('change',function(e){
 });
 render();
 try{if('serviceWorker' in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
-if(data.src.ja==='sample'||data.src.en==='sample'||!(data.en[3]&&data.en[3].length)||!(data.jp[0]&&data.jp[0].length)||!(data.js[0]&&data.js[0].length)||data.v!==4)doFetch();
+if(data.src.ja==='sample'||data.src.en==='sample'||!(data.en[3]&&data.en[3].length)||!(data.jp[0]&&data.jp[0].length)||!(data.js[0]&&data.js[0].length)||data.v!==5)doFetch();
 })();
 </script>
 </body>
