@@ -195,7 +195,7 @@ table.g td{font-weight:700}
 .chipq{display:flex;flex-wrap:wrap;gap:8px}
 .qcb{padding:0;background:none;border:0;text-align:left;font:inherit;color:inherit}
 .qcb:disabled{opacity:1}
-.qc{min-width:56px;border-radius:12px;background:#f3f2fb;box-shadow:inset 0 0 0 1.5px #c9c6ee;padding:6px 10px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:box-shadow .2s,transform .2s}
+.qc{transition:transform .18s,box-shadow .18s,background .18s;min-width:56px;border-radius:12px;background:#f3f2fb;box-shadow:inset 0 0 0 1.5px #c9c6ee;padding:6px 10px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:box-shadow .2s,transform .2s}
 .qc.g{background:#e8f6ef;box-shadow:inset 0 0 0 1.5px #9fd6bd}
 .qt{font-size:1.02rem;font-weight:800;line-height:1.9;color:#3b3fb8;min-height:1.9em}
 .qc.g .qt{color:#178a62}
@@ -207,8 +207,8 @@ table.g td{font-weight:700}
 .qc.swp{box-shadow:inset 0 0 0 1.5px transparent;outline:2px dashed #a99ee6;outline-offset:-2px;cursor:pointer}
 .qc.sel{outline:2.5px solid var(--pink-b);background:#fff}
 .qc.chg{background:#fff4d6}
-.qc.hl{animation:qpulse 1s ease-in-out infinite;box-shadow:0 0 0 3px var(--pink-b),0 0 14px rgba(238,74,155,.45)}
-@keyframes qpulse{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.qc{position:relative}
+.qc.hl{box-shadow:0 0 0 3px var(--mint),0 4px 12px rgba(80,170,160,.3);background:#fff;transform:scale(1.08);z-index:1}
 @keyframes qshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .qpick{display:flex;flex-wrap:wrap;gap:8px}
 .pk{border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--mint),var(--shadow);padding:6px 14px;font-weight:700;line-height:1.8;display:flex;flex-direction:column;align-items:center}
@@ -225,6 +225,8 @@ table.g td{font-weight:700}
 .sx-chain i{font-style:normal;color:#178a62}
 .sx-best p{margin:6px 0 0;line-height:1.7}
 .set-h{margin:14px 0 4px;font-size:1rem}
+.q-ko{font-size:1.2rem;font-weight:800;line-height:1.6;text-align:center}
+.js-choices .choice{text-align:left;line-height:2;font-size:1.02rem;padding:10px 14px}
 .duo{display:grid;grid-template-columns:1fr;gap:10px}
 @media (min-width:560px){.duo{grid-template-columns:1fr 1fr}}
 #markall-row{display:flex}
@@ -411,7 +413,7 @@ var marks=load('vq.marks',{});
 settings.pct=settings.pct||(settings.count===0?100:5);
 function quizSize(n){return n?Math.max(1,Math.round(n*settings.pct/100)):0;}
 function pctText(){var n=studyList().length;return settings.pct+'% · 약 '+quizSize(n)+'문제 ('+LANG_NAME[S.lang]+' '+filterLabel()+' '+n+'개 기준)';}
-settings.repWord=settings.repWord||1;settings.repEx=settings.repEx||1;settings.repSent=settings.repSent||1;if(settings.readKo==null)settings.readKo=true;
+settings.repWord=settings.repWord||1;settings.repEx=settings.repEx||1;settings.repSent=settings.repSent||1;if(settings.readHint==null)settings.readHint=false;
 var stored=load('vq.data',null);
 var data=stored&&stored.ja&&stored.en?stored:{ja:SAMPLE.ja,en:SAMPLE.en,src:{ja:'sample',en:'sample'}};
 if(!data.src)data.src={ja:'sample',en:'sample'};
@@ -695,19 +697,21 @@ function hintBox(w){
     (c?'<div class="sx-chain">'+c.split('→').map(function(x){return '<span>'+esc(x.trim())+'</span>';}).join('<i>→</i>')+'</div>':'')+'</div>';}
 function chipBox(c,i,top,cls,note){
   return '<div class="qc'+(cls||'')+(c.g?' g':'')+'" data-ci="'+i+'"><div class="qt ja">'+top+'</div><div class="qb">'+esc(c.ko)+'</div>'+(note&&c.note?'<div class="qn">'+esc(c.note)+'</div>':'')+'</div>';}
+function sentBtn(k,label){return canSpeak?'<button type="button" class="speak" data-sentspeak="1" data-k="'+esc(k)+'">▶ '+label+'</button>':'';}
 function jsBody(w,k){
   var ch=w.chips||[];if(!ch.length)return '<div class="ex-t">분석 카드가 없습니다.</div>';
   var st=jsState(w,k),reveal=S.autoK===k,done=reveal||st.fill>=ch.length,fill=done?ch.length:st.fill;
   var h='<p class="sx-guide">'+(done?'🎉 문장 완성! 아래에서 해설을 확인하세요.':'아래 한국어 뜻에 맞는 일본어 조각을 <b>'+(fill+1)+'번째 칸</b>부터 순서대로 골라 문장을 완성하세요.')+'</p>';
   h+='<div class="chipq">'+ch.map(function(c,i){var ok=i<fill;
-    return chipBox(c,i,ok?ruby(c.jp,true):'<span class="qq">?</span>',(ok?' ok':'')+(!done&&i===fill?' cur':'')+(st.wrong===i?' bad':''),ok);}).join('')+'</div>';
+    var bx=chipBox(c,i,ok?ruby(c.jp,true):'<span class="qq">?</span>',(ok?' ok':'')+(!done&&i===fill?' cur':'')+(st.wrong===i?' bad':''),ok);
+    return ok?'<button type="button" class="qcb" data-chipspeak="'+i+'" data-k="'+esc(k)+'">'+bx+'</button>':bx;}).join('')+'</div>';
   if(!done){
     h+='<div class="qpick" role="group" aria-label="보기">'+st.order.filter(function(p){return !st.used[p];}).map(function(p){
       return '<button type="button" class="pk ja" data-pk="'+p+'" data-k="'+esc(k)+'"><span>'+ruby(ch[p].jp,settings.showReading)+'</span></button>';}).join('')+'</div>'+
-      '<div class="row" style="flex:none"><button type="button" class="ghost" data-jsact="reveal" data-k="'+esc(k)+'">정답 보기</button>'+speakBtn(w.word,'문장 듣기')+'</div>';
+      '<div class="row" style="flex:none"><button type="button" class="ghost" data-jsact="reveal" data-k="'+esc(k)+'">정답 보기</button>'+sentBtn(k,'문장 듣기')+'</div>';
   }else{
     h+='<div class="ex"><div class="ex-s ja">'+ruby(w.word,true)+'</div><div class="ex-t">'+esc(w.meaning)+'</div>'+
-      '<div class="row" style="flex:none">'+speakBtn(w.word,'문장 듣기')+(reveal?'':'<button type="button" class="ghost" data-jsact="again" data-k="'+esc(k)+'">다시 풀기</button>')+'</div></div>'+hintBox(w);
+      '<div class="row" style="flex:none">'+sentBtn(k,'문장 듣기')+(reveal?'':'<button type="button" class="ghost" data-jsact="again" data-k="'+esc(k)+'">다시 풀기</button>')+'</div></div>'+hintBox(w);
   }
   return h;}
 /* ---------- 일문섞: 바꿔 끼워 새 문장 만들기 ---------- */
@@ -731,7 +735,7 @@ function jmBody(w,k){
       '<button type="button" class="pk'+(st.pick[st.sel]==null?' on':'')+'" data-jmpick="-1" data-k="'+esc(k)+'"><span class="ja">'+ruby(orig.jp,settings.showReading)+'</span><small>원래 · '+esc(orig.ko)+'</small></button>'+
       w.swaps[st.sel].map(function(o,j){return '<button type="button" class="pk'+(st.pick[st.sel]===j?' on':'')+'" data-jmpick="'+j+'" data-k="'+esc(k)+'"><span class="ja">'+ruby(o.jp,settings.showReading)+'</span><small>'+esc(o.ko)+'</small></button>';}).join('')+'</div></div>';}
   var ns=jmSentence(w,st),changed=Object.keys(st.pick).filter(function(i){return st.pick[i]!=null;});
-  h+='<div class="row" style="flex:none"><button type="button" class="cta" data-jmact="check" data-k="'+esc(k)+'">🔍 문장 확인</button>'+speakBtn(ns,'지금 문장 듣기')+
+  h+='<div class="row" style="flex:none"><button type="button" class="cta" data-jmact="check" data-k="'+esc(k)+'">🔍 문장 확인</button>'+sentBtn(k,'지금 문장 듣기')+
     (changed.length?'<button type="button" class="ghost" data-jmact="reset" data-k="'+esc(k)+'">처음 문장으로</button>':'')+'</div>';
   if(st.checked){
     h+='<div class="sx-res">';
@@ -788,8 +792,37 @@ function startQuiz(items,all){
   S.q={lang:S.lang,items:items,i:0,results:[]};
   nextQuestion();S.view='quiz';render();window.scrollTo(0,0);
 }
+function jsDistractors(w){
+  var ch=w.chips||[],tpl=tplOf(w),out=[],seen={};seen[plain(w.word)]=1;
+  function build(rep){return tpl.map(function(t){return t.t!=null?t.t:(rep[t.c]!=null?rep[t.c]:ch[t.c].jp);}).join('');}
+  function mk(rep,kind){var x=build(rep),p=plain(x);if(seen[p])return null;seen[p]=1;return {s:x,kind:kind};}
+  var PT={'は':'が','が':'は','を':'が','に':'で','で':'に','と':'に','も':'は','の':'が','へ':'に','から':'まで','まで':'から','より':'から'};
+  var KOP=/(은|는|엔|에는|이|가|을|를|에|에서|랑|와|과|도|의|로|으로|에게|한테서|부터|까지|보다|하러|~.*)$/;
+  var part=[],tense=[],swap=[];
+  ch.forEach(function(c,i){var j=c.jp,ko=c.ko||'';
+    var m=/(から|まで|より|[はがをにでともの へ])$/.exec(j);
+    if(m&&PT[m[1]]&&(ko.charAt(0)==='~'||KOP.test(ko))&&!/(こんにちは|こと|ところ|もの|ひと|あと|ちょっと|もっと|ずっと|きっと|やっと|さっと|ぐるっと|ちゃんと|ざっくりと)$/.test(j))part.push(function(){var r={};r[i]=j.slice(0,j.length-m[1].length)+PT[m[1]];return r;});
+    var TN=[[/じゃないですか$/,'じゃなかったですか'],[/ました$/,'ます'],[/ませんか$/,'ましたか'],[/ます$/,'ました'],[/でした$/,'です'],[/ですか$/,'でしたか'],[/です$/,'でした'],[/たい$/,'たかった'],[/かった$/,'い'],[/ている$/,'ていた'],[/ていた$/,'ている'],[/てた$/,'てる'],[/てる$/,'てた'],[/だった$/,'だ'],[/たら$/,'ても'],[/けど$/,'から'],[/ので$/,'のに'],[/のに$/,'ので'],[/ながら$/,'ても'],[/ましょう$/,'ます']];
+    for(var z=0;z<TN.length;z++){if(TN[z][0].test(j)){(function(rx,to){tense.push(function(){var r={};r[i]=j.replace(rx,to);return r;});})(TN[z][0],TN[z][1]);break;}}
+  });
+  var it=jmItems().filter(function(x){return x.n===w.n;})[0],sw=it?it.swaps:{};
+  var QBL=' 4|すごく 4|ごく 5|いつも 8|感覚 8|つもり 9|今から 9|さっそく 11|その頃は 12|すごく 13|ゴロゴロ 30|見て決めよう 31|バタバタしてた 36|けっこう 37|すぐ 37|一瞬 38|へとへとだった 47|エアコンが 47|クーラーが 47|寒すぎる 47|肌寒い 50|ほうが 53|深い 55|真夏に 58|夏に 59|今度は 59|試してみる 61|似合いそう 62|とたん 62|時 63|いい 64|ショッピングって 64|迷ってる 67|明るめの 70|ショッピングを 72|ちょっと 75|量 76|ボリューム 76|食べごたえ 77|満腹 83|何気ない 83|よくある 84|ちょっとした 88|今度の ',ADV=/(게|히|씩|서|고|니|면|도|만|금|차|시|쯤|요|어|아|여|다|지)$/;
+  Object.keys(sw).forEach(function(i){var c=ch[i];if(!c)return;var oko=String(c.ko).split(/[·(]/)[0].trim();
+    if(!/[一-鿿ァ-ヺ]/.test(plain(c.jp))||c.ko.charAt(0)==='~'||ADV.test(oko))return;
+    sw[i].forEach(function(o){var k1=String(o.ko).split(/[·(]/)[0].trim();
+      if(ADV.test(k1)||/정중|편한|회화체|줄임|히라가나/.test(o.ko+o.tip)||QBL.indexOf(' '+w.n+'|'+plain(o.jp)+' ')>=0)return;
+      swap.push(function(){var r={};r[i]=o.jp;return r;});});});
+  part=shuffle(part);tense=shuffle(tense);swap=shuffle(swap);
+  function both(A,B){var r=[];A.forEach(function(fa){B.forEach(function(fb){r.push(function(){var x=fa(),y=fb();for(var q in y){if(x[q]!=null)return {};x[q]=y[q];}return x;});});});return shuffle(r).slice(0,6);}
+  var mixA=both(part,swap),mixB=both(swap,swap),mixC=both(part,tense),mixD=both(tense,swap);
+  var groups=[swap,part,tense,mixA,mixD,mixB,mixC];
+  for(var round=0;round<4&&out.length<3;round++)groups.forEach(function(g){if(out.length>=3)return;while(g.length){var r=g.shift()();if(!Object.keys(r).length)continue;var d=mk(r,'x');if(d){out.push(d);break;}}});
+  if(out.length<3){var L0=plain(w.word).length,A=((data.js&&data.js[0])||[]).filter(function(x){return x.n!==w.n;}).sort(function(a,b){return Math.abs(plain(a.word).length-L0)-Math.abs(plain(b.word).length-L0);}).slice(0,6);A=shuffle(A);A.forEach(function(x){if(out.length<3&&!seen[plain(x.word)]){seen[plain(x.word)]=1;out.push({s:x.word,kind:'other'});}});}
+  return out.slice(0,3).map(function(d){return d.s;});}
 function nextQuestion(){
   var q=S.q,w=q.items[q.i],pool=[],seen={};seen[w.meaning]=1;
+  if(q.lang==='js'){q.answer=w.word;q.choices=shuffle([w.word].concat(jsDistractors(w)));q.tries=0;q.done=false;q.result=null;q.wrong={};q.cut=null;q.shake=null;return;}
+  q.answer=w.meaning;
   var lv=shuffle(words()),rest=shuffle([].concat.apply([],data[q.lang]));
   lv.concat(rest).forEach(function(x){if(!seen[x.meaning]){seen[x.meaning]=1;pool.push(x.meaning);}});
   q.choices=shuffle([w.meaning].concat(pool.slice(0,3)));
@@ -797,6 +830,7 @@ function nextQuestion(){
 }
 function hintPlan(w,lang){
   var p=[];
+  if(lang==='js')return ['front','cut'];
   if(!settings.showReading&&(isJa(lang)?kana(w.word)!==w.word:w.pron))p.push('reading');
   if(w.example)p.push('example');
   p.push('cut');
@@ -808,6 +842,20 @@ function viewQuiz(){
   var showR=settings.showReading||q.done||hints.indexOf('reading')>=0;
   var h='<div class="q-top"><span class="q-count">'+(q.i+1)+' / '+n+'</span><div class="bar"><i style="width:'+Math.round((q.i+(q.done?1:0))/n*100)+'%"></i></div>'+
     '<button type="button" class="q-quit" data-act="quit">그만하기</button></div>';
+  if(lang==='js'){
+    h+='<section class="panel q-word"><div class="q-ask">이 뜻의 일본어 문장은?</div><div class="q-ko">'+esc(w.meaning)+'</div>'+
+      '<div class="chances" aria-label="다시 맞춰보기 남은 기회 '+Math.max(0,MAX_RETRY-q.tries)+'번">다시 맞춰보기 기회';
+    for(var i0=0;i0<MAX_RETRY;i0++)h+='<i class="'+(i0<q.tries?'used':'')+'"></i>';
+    h+='</div></section><div aria-live="polite">';
+    if(q.done)h+=q.result==='ok'?'<div class="msg good">정답입니다!</div>':q.result==='retry'?'<div class="msg half">다시 도전해서 맞혔어요. 복습 문장에 넣어 둘게요.</div>':'<div class="msg bad">기회를 모두 썼어요. 정답을 확인해 보세요.</div>';
+    else if(q.tries>0)h+='<div class="msg bad">비슷하지만 달라요. 조사·끝말·단어를 다시 비교해 보세요. (남은 기회 '+(MAX_RETRY-q.tries+1)+'번)</div>';
+    h+='</div>';
+    if(!q.done&&hints.indexOf('front')>=0)h+='<div class="hint"><b>힌트: 앞부분</b><span class="ex-s ja" style="display:block">'+ruby((w.chips||[]).slice(0,Math.max(1,Math.ceil((w.chips||[]).length/3))).map(function(c){return c.jp;}).join(''),true)+' …</span></div>';
+    h+='<div class="choices js-choices">'+q.choices.map(function(c,i){var wrong=q.wrong[i]||q.cut===i,right=q.done&&c===q.answer;
+      return '<button type="button" class="choice ja'+(wrong?' wrong':'')+(right?' right':'')+(q.shake===i?' shake':'')+'" data-choice="'+i+'"'+(wrong||q.done?' disabled':'')+'>'+ruby(c,settings.showReading||q.done)+'</button>';}).join('')+'</div>';
+    if(q.done)h+='<section class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="ex"><div class="ex-s ja">'+ruby(w.word,true)+'</div><div class="ex-t">'+esc(w.meaning)+'</div></div>'+hintBox(w)+
+      '<div class="row">'+speakBtn(w.word,'문장 듣기')+'</div><button type="button" class="cta block" data-act="next">'+(q.i+1<n?'다음 문제':'결과 보기')+'</button></section>';
+    q.shake=null;return h;}
   h+='<section class="panel q-word"><div class="q-ask">'+(lang==='jp'?'이 패턴의 뜻은?':'이 단어의 뜻은?')+'</div>'+wordHtml(w,lang,showR)+
     (lang==='en'&&w.pron&&showR?'<div class="pron">['+esc(w.pron)+']</div>':'')+'<div>'+posBadge(lang,w)+'</div>'+
     '<div class="chances" aria-label="다시 맞춰보기 남은 기회 '+Math.max(0,MAX_RETRY-q.tries)+'번">다시 맞춰보기 기회';
@@ -837,12 +885,12 @@ function viewQuiz(){
 function pick(i){
   var q=S.q;if(!q||q.done||q.wrong[i]||q.cut===i)return;
   var w=q.items[q.i];
-  if(q.choices[i]===w.meaning){q.done=true;q.result=q.tries===0?'ok':'retry';}
+  if(q.choices[i]===(q.answer||w.meaning)){q.done=true;q.result=q.tries===0?'ok':'retry';}
   else{
     q.tries++;q.wrong[i]=true;q.shake=i;
     if(q.tries>MAX_RETRY){q.done=true;q.result='fail';}
     else if(hintPlan(w,q.lang).slice(0,q.tries).indexOf('cut')>=0&&q.cut===null){
-      for(var j=0;j<q.choices.length;j++){if(q.choices[j]!==w.meaning&&!q.wrong[j]){q.cut=j;break;}}
+      for(var j=0;j<q.choices.length;j++){if(q.choices[j]!==(q.answer||w.meaning)&&!q.wrong[j]){q.cut=j;break;}}
       var left=q.choices.filter(function(c,j){return !q.wrong[j]&&q.cut!==j;}).length;
       if(left<2)q.cut=null;
     }
@@ -862,7 +910,7 @@ function viewResult(){
     '<div class="s-half"><b>'+c.retry+'</b><span>다시 도전해 정답</span></div>'+
     '<div class="s-bad"><b>'+c.fail+'</b><span>오답</span></div></div></section>';
   if(rev.length){
-    h+='<section class="panel"><h2>복습할 '+(q.lang==='jp'?'패턴':'단어')+' '+rev.length+'개</h2><ul class="review">'+rev.map(function(r){
+    h+='<section class="panel"><h2>복습할 '+(q.lang==='jp'?'패턴':q.lang==='js'?'문장':'단어')+' '+rev.length+'개</h2><ul class="review">'+rev.map(function(r){
       return '<li>'+wordHtml(r.w,q.lang,true)+' <span class="sub">'+esc(r.w.meaning)+'</span></li>';}).join('')+'</ul></section>';
   }else if(q.results.length){h+='<div class="msg good">모두 한 번에 맞혔습니다.</div>';}
   h+='<div class="row">'+(rev.length?'<button type="button" class="cta" data-act="again">틀린 것만 다시 풀기</button>':'')+
@@ -874,13 +922,13 @@ function viewResult(){
 var MANUAL=[
  ['처음 시작하기','<ul><li>주소 <b>humbort0.github.io/jp-en-vocab</b> 를 휴대폰 크롬에서 열고 메뉴의 “홈 화면에 추가(앱 설치)”를 누르면 앱처럼 쓸 수 있어요.</li><li>맨 위 탭에서 공부할 것을 고릅니다 — <b>일단어</b>(일본어 단어) · <b>일 패턴</b>(일본어 패턴) · <b>일문짱</b>(일본어 문장 맞추기) · <b>일문섞</b>(문장 바꿔 만들기) · <b>영어</b>.</li><li>일단어·영어는 그 아래에서 초급·중급·고급(영어는 숙어까지)을 고릅니다.</li><li>새 기능이 안 보이면 새로고침하거나 앱을 완전히 닫았다 다시 여세요.</li></ul>'],
  ['카드 보는 법','<ul><li>카드를 <b>한 번 누르면 노란 형광펜</b>, 다시 누르면 지워져요.</li><li>오른쪽 <b>⌄</b>를 누르면 카드가 펼쳐집니다. 일본어·예문·활용형·단어는 누르면 소리로 읽어 줘요.</li><li>오른쪽 위 작은 숫자는 그 목록에서 몇 번째인지 나타냅니다.</li><li>위의 <b>품사·테마·장면 버튼</b>(명사·동사…, 식당·쇼핑…, 첫인사·카페에서…)을 여러 개 함께 눌러 원하는 것만 볼 수 있어요. 0개인 버튼은 흐리게 보여요.</li></ul>'],
- ['일문짱 — 문장 완성하기','<ul><li>닫힌 카드에는 일본어 문장(요미가나)과 한국어 해석이 한 줄씩 보여요.</li><li>펼치면 문장이 <b>분석 카드</b>로 쪼개져 나오는데, 아래 칸의 <b>한국어 뜻만</b> 보이고 위 칸의 일본어는 “?”로 가려져 있어요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 순서대로 채우세요. 맞히면 소리로 읽어 주고, 그 칸의 변화 설명(예: 気楽だ → 気楽に)이 나타나요. 틀리면 칸이 흔들려요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>(문법 규칙과 변화 줄)이 보입니다. <b>다시 풀기</b>로 처음부터, <b>정답 보기</b>로 바로 확인할 수 있어요.</li><li>초록 카드는 원형에서 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li></ul>'],
+ ['일문짱 — 문장 완성하기','<ul><li>닫힌 카드에는 일본어 문장(요미가나)과 한국어 해석이 한 줄씩 보여요.</li><li>펼치면 문장이 <b>분석 카드</b>로 쪼개져 나오는데, 아래 칸의 <b>한국어 뜻만</b> 보이고 위 칸의 일본어는 “?”로 가려져 있어요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 순서대로 채우세요. 맞히면 소리로 읽어 주고, 그 칸의 변화 설명(예: 気楽だ → 気楽に)이 나타나요. 틀리면 칸이 흔들려요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>(문법 규칙과 변화 줄)이 보입니다. <b>다시 풀기</b>로 처음부터, <b>정답 보기</b>로 바로 확인할 수 있어요.</li><li><b>문장 듣기</b>를 누르면 읽는 부분의 분석 카드가 민트색으로 커지고, 맞힌 분석 카드를 누르면 그 조각만 읽어 줘요.</li><li><b>퀴즈 시작</b>: 한국어 문장을 보고, 조사·끝말·단어가 살짝 다른 비슷한 일본어 문장 4개 중에서 정답을 고르는 문제가 나와요.</li><li>초록 카드는 원형에서 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li></ul>'],
  ['일문섞 — 바꿔 끼워 새 문장 만들기','<ul><li>1~88번 문장이 분석 카드로 다 보이는 상태로 열려요.</li><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 처음엔 첫 번째 자리의 보기가 열려 있고, 다른 점선 카드를 누르면 그 자리의 보기가 나와요.</li><li>보기를 누르면 카드가 그 표현으로 바뀌고(노란 카드) 소리로 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li><b>🔍 문장 확인</b>을 누르면 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li>보기는 이 문장에 넣어도 말이 되도록 미리 검토해 둔 표현만 들어 있어서, 어떻게 조합해도 자연스러운 문장이 돼요. (앱이 인터넷 검색을 하는 것은 아니에요.)</li></ul>'],
  ['형광펜 · 전체 선택','<ul><li><b>전체 선택</b> 스위치를 켜면 지금 보이는 카드(난이도·버튼·검색 기준)에 모두 형광펜이 칠해져요.</li><li>끌 때는 실수를 막기 위해 <b>두 번</b> 밀어야 해요.</li></ul>'],
- ['형광펜 카드 듣기 · 자동 읽기','<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 동시에 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>: 카드를 하나씩 펼쳐 읽고 닫은 뒤 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문 · 일 패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: <b>분석 카드를 하나씩</b> 읽으면서 그 카드에 반짝이는 테두리가 생기고 → 전체 문장 → (설정하면) 한국어 해석</li><li>반복 횟수는 아래 학습 설정에서 정해요. 단어·예문 반복 횟수, 그리고 <b>문장 카드 한 장을 읽는 횟수</b>와 <b>해석도 읽기</b>가 있어요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>'],
+ ['형광펜 카드 듣기 · 자동 읽기','<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 동시에 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>: 카드를 하나씩 펼쳐 읽고 닫은 뒤 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문 · 일 패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: <b>분석 카드를 하나씩</b> 읽고 → 전체 문장을 읽어요. 읽는 부분의 분석 카드가 <b>민트색 테두리로 살짝 커져요</b>. (설정하면 마지막에 📘 해설도 읽어요)</li><li>반복 횟수는 아래 학습 설정에서 정해요. 단어·예문 반복 횟수, 그리고 <b>문장 카드 한 장을 읽는 횟수</b>와 <b>해설도 읽기</b>가 있어요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>'],
  ['따라다니는 버튼 · 책갈피(Pin)','<ul><li>형광펜 카드 듣기를 켜면 오른쪽 아래에 반투명 버튼이 떠서 스크롤해도 따라다녀요. <b>큰 버튼</b> 시작·일시 정지·이어 읽기 / <b>◀ ▶</b> 이전·다음 / <b>■</b> 멈추기 / 위의 <b>숫자</b>를 누르면 지금 카드로 이동. 손가락으로 끌어 옮길 수 있고 위치는 저장돼요.</li><li>자동 읽기를 하면 읽는 카드에 <b>Pin</b>이 자동으로 꽂혀서, 앱을 완전히 껐다 켜도 그 카드부터 이어 읽어요. 카드 오른쪽 위 동그란 Pin을 눌러 직접 꽂거나 뺄 수도 있어요.</li><li>시작 순서: Pin 카드 → 펼쳐 둔 카드 → 처음부터. 끝까지 다 읽으면 Pin이 빠져요.</li></ul>'],
  ['탭을 오갈 때','<ul><li>탭을 오가도 각 탭의 형광펜 모음, 버튼 선택, 펼친 카드, 일시 정지 위치가 그대로 남아요. 읽는 중에 다른 탭으로 가면 자동으로 일시 정지돼요.</li><li>앱을 완전히 닫으면 이 상태는 처음으로 돌아가지만, 형광펜·Pin·학습 기록은 계속 저장돼요.</li></ul>'],
- ['퀴즈','<ul><li><b>퀴즈 시작</b>을 누르면 지금 목록에서 뜻 맞히기 문제가 나와요(일문섞 제외). 문제 수는 학습 설정의 슬라이더로 정해요.</li><li>틀리면 <b>2번</b>까지 다시 도전할 수 있고, 읽기 → 예문 → 보기 줄이기 순서로 힌트가 나와요.</li></ul>'],
+ ['퀴즈','<ul><li><b>퀴즈 시작</b>을 누르면 지금 목록에서 뜻 맞히기 문제가 나와요(일문섞 제외). 일문짱은 한국어 문장을 보고 헷갈리는 일본어 문장 중 정답을 고르는 방식이에요. 문제 수는 학습 설정의 슬라이더로 정해요.</li><li>틀리면 <b>2번</b>까지 다시 도전할 수 있고, 읽기 → 예문 → 보기 줄이기 순서로 힌트가 나와요.</li></ul>'],
  ['구글 시트 고치기','<ul><li>내용은 모두 구글 시트에서 불러와요. 아래 목록의 <b>시트 열기 ↗</b>로 시트를 열어 고친 뒤 <b>시트에서 불러오기</b>를 누르면 앱에 반영돼요.</li><li>칸을 어떻게 적는지는 <b>시트 양식 보기</b>에 정리돼 있어요. 요미가나는 한자 바로 뒤 괄호에 적고, 칸 맨 앞에 작은따옴표(\')는 쓰지 마세요.</li></ul>']
 ];
 function manualHtml(){return '<section class="panel manual"><h2>📖 사용 설명서</h2><p class="note">궁금한 항목을 눌러 펼쳐 보세요.</p>'+
@@ -926,8 +974,8 @@ function viewSettings(){
     '<div class="field"><label for="in-rep-word">단어 듣기 반복 횟수</label><select id="in-rep-word">'+[1,2,3,4,5].map(function(n){return '<option value="'+n+'"'+(settings.repWord===n?' selected':'')+'>'+n+'회</option>';}).join('')+'</select></div>'+
     '<div class="field"><label for="in-rep-ex">예문 듣기 반복 횟수</label><select id="in-rep-ex">'+[1,2,3,4,5].map(function(n){return '<option value="'+n+'"'+(settings.repEx===n?' selected':'')+'>'+n+'회</option>';}).join('')+'</select></div>'+
     '<h3 class="set-h">일문짱 · 일문섞 자동 읽기</h3>'+
-    '<label class="check"><input id="in-readko" type="checkbox"'+(settings.readKo?' checked':'')+'>문장 해석(한국어)도 읽기</label>'+
-    '<p class="note">켜면 분석 카드 → 전체 문장 → 한국어 해석 순서로 읽습니다. (일문섞은 바꾼 문장이라 해석은 읽지 않아요.)</p>'+
+    '<label class="check"><input id="in-readhint" type="checkbox"'+(settings.readHint?' checked':'')+'>📘 해설도 읽기</label>'+
+    '<p class="note">자동 읽기는 분석 카드를 하나씩 → 전체 문장 순서로 읽습니다. 켜면 마지막에 그 문장의 해설(문법 규칙)까지 읽어 줍니다. (일문짱만, 일문섞은 문장이 바뀌어서 해설을 읽지 않아요.)</p>'+
     '<div class="field"><label for="in-rep-sent">문장 카드 한 장을 읽는 횟수</label><select id="in-rep-sent">'+[1,2,3,4,5].map(function(n){return '<option value="'+n+'"'+(settings.repSent===n?' selected':'')+'>'+n+'회</option>';}).join('')+'</select></div>'+
     '<div class="row"><button type="button" class="ghost" data-act="sample">샘플 단어로 되돌리기</button>'+
     '<button type="button" class="ghost" data-act="reset">'+(S.confirmReset?'한 번 더 누르면 기록이 지워집니다':'학습 기록 지우기')+'</button></div></section>';
@@ -1055,25 +1103,61 @@ function doPaste(){
 var auto={on:false,paused:false,i:0,timer:null,token:0};
 function autoHalt(){S.autoK=null;if(!auto.on)return;auto.on=false;auto.paused=false;auto.token++;clearTimeout(auto.timer);try{window.speechSynthesis.cancel();}catch(e){}wakeSync();}
 function autoStop(){autoHalt();S.opened={};render();}
-function hlChip(i){var card=S.autoK?app.querySelector('.card[data-k="'+(window.CSS&&CSS.escape?CSS.escape(S.autoK):S.autoK)+'"]'):null;if(!card)return;
-  [].forEach.call(card.querySelectorAll('.qc'),function(el){el.classList.toggle('hl',i==='all'||String(i)===el.dataset.ci);});}
+/* 분석 카드 하이라이트: 읽는 조각이 민트색으로 살짝 커짐 */
+var hlRun={tk:0,timers:[]};
+function cssq(k){return window.CSS&&CSS.escape?CSS.escape(k):String(k).replace(/"/g,'\\"');}
+function hlCard(k){return k?app.querySelector('.card[data-k="'+cssq(k)+'"]'):null;}
+function hlSet(k,i){var c=hlCard(k);if(!c)return;[].forEach.call(c.querySelectorAll('.qc'),function(el){el.classList.toggle('hl',String(i)===el.dataset.ci);});}
+function hlClear(){hlRun.timers.forEach(clearTimeout);hlRun.timers=[];hlRun.tk++;[].forEach.call(document.querySelectorAll('.qc.hl'),function(el){el.classList.remove('hl');});}
+function sentParts(w,st){var pos=0,out=[];
+  tplOf(w).forEach(function(t){var txt=t.t!=null?t.t:plain(st?jmChip(w,st,t.c).jp:w.chips[t.c].jp);
+    out.push({i:t.c,s:pos,e:pos+txt.length,len:t.c!=null?kana(st?jmChip(w,st,t.c).jp:w.chips[t.c].jp).length:0,pause:t.t!=null&&/[、。！？!?]/.test(t.t)});pos+=txt.length;});
+  return out;}
+function sentUtter(k,w,st,onend){
+  var text=st?jmSentence(w,st):w.word,parts=sentParts(w,st),my=++hlRun.tk,useB=0,lastB=-1;
+  var u=new SpeechSynthesisUtterance(sayText(text,'ja'));u.lang='ja-JP';u.rate=.9;
+  u.onstart=function(){var t=0;parts.forEach(function(o){
+    if(o.i!=null){(function(at,i){hlRun.timers.push(setTimeout(function(){if(useB<2&&my===hlRun.tk)hlSet(k,i);},at));})(t,o.i);t+=Math.max(1,o.len)*150;}
+    else if(o.pause)t+=280;});};
+  u.onboundary=function(e){if(typeof e.charIndex!=='number')return;if(e.charIndex>lastB){lastB=e.charIndex;useB++;}
+    if(useB>=2)parts.forEach(function(o){if(o.i!=null&&e.charIndex>=o.s&&e.charIndex<o.e)hlSet(k,o.i);});};
+  var fin=false,end=function(){if(fin)return;fin=true;if(my===hlRun.tk)hlClear();if(onend)onend();};
+  u.onend=end;u.onerror=end;return u;}
+function speakSentence(k,w,st){if(!canSpeak)return;try{window.speechSynthesis.cancel();}catch(e){}hlClear();try{window.speechSynthesis.speak(sentUtter(k,w,st));}catch(e){}}
+function speakChip(k,i,text){if(!canSpeak)return;try{window.speechSynthesis.cancel();}catch(e){}hlClear();hlSet(k,i);var my=hlRun.tk;
+  try{var u=new SpeechSynthesisUtterance(sayText(text,'ja'));u.lang='ja-JP';u.rate=.9;u.onend=u.onerror=function(){if(my===hlRun.tk)hlClear();};window.speechSynthesis.speak(u);}catch(e){}}
+var K2H=(function(){var a='あ아い이う우え에お오か카き키く쿠け케こ코が가ぎ기ぐ구げ게ご고さ사し시す스せ세そ소ざ자じ지ず즈ぜ제ぞ조た타ち치つ츠て테と토だ다ぢ지づ즈で데ど도な나に니ぬ누ね네の노は하ひ히ふ후へ헤ほ호ば바び비ぶ부べ베ぼ보ぱ파ぴ피ぷ푸ぺ페ぽ포ま마み미む무め메も모や야ゆ유よ요ら라り리る루れ레ろ로わ와を오ん응',o={};for(var i=0;i<a.length;i+=2)o[a[i]]=a[i+1];return o;})();
+function hintSegs(t){
+  var parts=String(plain(t)).split(/([぀-ヿ一-鿿々ー〜～]+)/),out=[];
+  function addKo(x){var y=x.replace(/[→=+·:：\/|()（）\[\]~～.,·「」]/g,' ').replace(/\s+/g,' ').trim();if(!/[가-힣A-Za-z0-9]/.test(y))return;
+    if(out.length&&out[out.length-1].ko)out[out.length-1].text+=' '+y;else out.push({text:y,ko:1});}
+  parts.forEach(function(x,i){if(!x)return;
+    if(/[぀-ヿ一-鿿]/.test(x)){
+      var nxt=parts[i+1]||'';
+      if(x.length===1&&K2H[x]&&/^[가-힣]/.test(nxt))addKo(K2H[x]+nxt.match(/^[가-힣]+/)[0]),parts[i+1]=nxt.replace(/^[가-힣]+/,'');
+      else out.push({text:x});}
+    else addKo(x);});
+  return out;}
 function speakItems(items,done){
   var q=items.slice(),tk=auto.token;
   if(!canSpeak){auto.timer=setTimeout(done,2500);return;}
   (function next(){
-    if(tk!==auto.token)return;
-    if(!q.length){hlChip(-1);return done();}
+    if(tk!==auto.token){hlClear();return;}
+    if(!q.length){hlClear();return done();}
     var it=q.shift(),fired=false,go=function(){if(fired)return;fired=true;next();};
     if(it.pre)it.pre();
-    try{var u=new SpeechSynthesisUtterance(it.ko?plain(it.text):sayText(it.text,'ja'));u.lang=it.ko?'ko-KR':'ja-JP';u.rate=.9;u.onend=go;u.onerror=go;window.speechSynthesis.speak(u);}catch(e){go();}
+    try{var u;
+      if(it.sent)u=sentUtter(it.k,it.w,it.st,go);
+      else{u=new SpeechSynthesisUtterance(it.ko?it.text:sayText(it.text,'ja'));u.lang=it.ko?'ko-KR':'ja-JP';u.rate=.9;u.onend=go;u.onerror=go;}
+      window.speechSynthesis.speak(u);}catch(e){go();}
   })();}
 function sentItemsToRead(w,k){
-  var st=S.lang==='jm'?jmState(w,k):null,ch=w.chips||[],items=[],sent=st?jmSentence(w,st):w.word;
+  var st=S.lang==='jm'?jmState(w,k):null,ch=w.chips||[],items=[];
   for(var r=0;r<settings.repSent;r++){
-    ch.forEach(function(c,i){var cc=st?jmChip(w,st,i):c;items.push({text:cc.jp,pre:(function(j){return function(){hlChip(j);};})(i)});});
-    items.push({text:sent,pre:function(){hlChip('all');}});
-    if(settings.readKo&&w.meaning&&!st)items.push({text:w.meaning,ko:1,pre:function(){hlChip(-1);}});
+    ch.forEach(function(c,i){var cc=st?jmChip(w,st,i):c;items.push({text:cc.jp,pre:(function(j){return function(){hlClear();hlSet(k,j);};})(i)});});
+    items.push({sent:1,k:k,w:w,st:st,pre:hlClear});
   }
+  if(settings.readHint&&!st)(w.rules||[]).forEach(function(rl){hintSegs(rl).forEach(function(sg){items.push({text:sg.text,ko:sg.ko,pre:hlClear});});});
   return items;}
 function speakSeq(parts,lang,done){
   var q=[],tk=auto.token;
@@ -1166,9 +1250,11 @@ app.addEventListener('click',function(e){var t=e.target.closest('.tg');if(!t||t.
   var sw=t.querySelector('.sw');if(sw&&!t.classList.contains('ask'))sw.classList.toggle('on');
   setTimeout(function(){t.dataset.anim='1';t.click();},200);},true);
 app.addEventListener('click',function(e){
-  var t=e.target.closest('[data-speak],[data-open],[data-choice],[data-act],[data-pos],[data-mark],[data-bm],[data-pk],[data-jsact],[data-jmslot],[data-jmpick],[data-jmact]');if(!t)return;
-  if(t.dataset.pk!=null||t.dataset.jsact!=null||t.dataset.jmslot!=null||t.dataset.jmpick!=null||t.dataset.jmact!=null){
+  var t=e.target.closest('[data-speak],[data-open],[data-choice],[data-act],[data-pos],[data-mark],[data-bm],[data-pk],[data-jsact],[data-jmslot],[data-jmpick],[data-jmact],[data-sentspeak],[data-chipspeak]');if(!t)return;
+  if(t.dataset.pk!=null||t.dataset.jsact!=null||t.dataset.jmslot!=null||t.dataset.jmpick!=null||t.dataset.jmact!=null||t.dataset.sentspeak!=null||t.dataset.chipspeak!=null){
     var kk=t.dataset.k,ww=words().filter(function(x){return key(S.lang,x)===kk;})[0];if(!ww)return;
+    if(t.dataset.sentspeak!=null){if(!auto.paused)autoHalt();return speakSentence(kk,ww,S.lang==='jm'?jmState(ww,kk):null);}
+    if(t.dataset.chipspeak!=null){if(!auto.paused)autoHalt();var ci=+t.dataset.chipspeak;return speakChip(kk,ci,ww.chips[ci].jp);}
     if(t.dataset.pk!=null){var st=jsState(ww,kk),p=+t.dataset.pk,tg=ww.chips[st.fill];
       if(tg&&plain(ww.chips[p].jp)===plain(tg.jp)){st.used[p]=1;st.wrong=-1;st.fill++;speak(tg.jp,'ja',1);}
       else{st.wrong=st.fill;setTimeout(function(){if(st.wrong>=0){st.wrong=-1;render();}},700);}
@@ -1229,7 +1315,7 @@ app.addEventListener('change',function(e){
   else if(e.target.id==='in-rep-word'){settings.repWord=+e.target.value;save('vq.settings',settings);}
   else if(e.target.id==='in-rep-ex'){settings.repEx=+e.target.value;save('vq.settings',settings);}
   else if(e.target.id==='in-rep-sent'){settings.repSent=+e.target.value;save('vq.settings',settings);}
-  else if(e.target.id==='in-readko'){settings.readKo=e.target.checked;save('vq.settings',settings);}
+  else if(e.target.id==='in-readhint'){settings.readHint=e.target.checked;save('vq.settings',settings);}
 });
 render();
 try{if('serviceWorker' in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
