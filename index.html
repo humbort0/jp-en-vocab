@@ -318,7 +318,7 @@ body.fab-on #app{padding-bottom:120px}
 <main class="wrap">
   <div class="pill" id="tab-lang" role="group" aria-label="언어 선택">
     <button type="button" data-lang="ja">일단어</button>
-    <button type="button" data-lang="jp">일 패턴</button>
+    <button type="button" data-lang="jp">일패턴</button>
     <button type="button" data-lang="js">일문짱</button>
     <button type="button" data-lang="jm">일문섞</button>
     <button type="button" data-lang="en">영어</button>
@@ -339,12 +339,12 @@ var LEVELS=['초급','중급','고급','숙어'];
 function levelsOf(l){return l==='en'?LEVELS:l==='jp'?['패턴']:l==='js'?['문장']:l==='jm'?['문장 섞기']:LEVELS.slice(0,3);}
 var THEMES=['기초인사 및 자기소개','식당','쇼핑하기','여행 및 관광','일상생활','학교 및 교육','직장 및 업무','가족 및 관계','건강 및 의료','문화 및 행사'];
 var THEME_SHORT=['인사·자기소개','식당','쇼핑','여행·관광','일상생활','학교·교육','직장·업무','가족·관계','건강·의료','문화·행사'];
-var LANG_NAME={ja:'일단어',jp:'일 패턴',js:'일문짱',jm:'일문섞',en:'영어'};
+var LANG_NAME={ja:'일단어',jp:'일패턴',js:'일문짱',jm:'일문섞',en:'영어'};
 var LANGS=['ja','jp','js','jm','en'];
 function isJa(l){return l==='ja'||l==='jp'||l==='js'||l==='jm';}
 function isSent(l){return l==='js'||l==='jm';}
 function lv(){return (S.lang==='jp'||isSent(S.lang))?0:S.level;}
-function sheetLabel(l,i){return l==='jp'?'일 패턴 (일본어 패턴)':l==='js'?'일문짱 (일본어 문장)':l==='jm'?'일문섞 (문장 섞기 보기)':(l==='ja'?'일단어 ':'영어 ')+LEVELS[i];}
+function sheetLabel(l,i){return l==='jp'?'일패턴 (일본어 패턴)':l==='js'?'일문짱 (일본어 문장)':l==='jm'?'일문섞 (문장 섞기 보기)':(l==='ja'?'일단어 ':'영어 ')+LEVELS[i];}
 var SCENES=[[1,'첫인사·주제'],[10,'금요일 밤 연락'],[24,'약속 정하기'],[31,'바빴던 한 주'],[46,'옷 가게에서'],[65,'계산대·취향'],[71,'카페에서'],[82,'마무리 인사']];
 function sceneOf(n){var k=0;SCENES.forEach(function(sc,i){if(n>=sc[0])k=i;});return 's'+(k+1);}
 function parseTheme(t){t=String(t||'').replace(/\s/g,'');if(!t)return 'etc';
@@ -783,58 +783,67 @@ function exPush(){exPushDel();if(!settings.exUrl)return;
   exData.items.filter(function(x){return !x.synced&&!x.sending;}).forEach(function(it){it.sending=true;
     fetch(settings.exUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'add',id:it.id,n:it.n,tab:it.tab,sent:it.sent,text:it.text,ko:it.ko||''})})
       .then(function(){it.synced=true;delete it.sending;save('vq.ex',exData);softRender();},function(){delete it.sending;});});}
-function exPull(show){if(!settings.exUrl){if(show){S.exStatus={ok:false,text:'먼저 웹 앱 주소를 넣어 주세요.'};render();}return;}
-  if(S.syncBusy)return;S.syncBusy=true;if(show||S.view==='settings')softRender();
-  fetch(settings.exUrl).then(function(r){return r.json();}).then(function(d){
-    if(!d||!d.rows)throw new Error('bad');
-    var have={};exData.items.forEach(function(x){have[x.id]=x;});
-    var skip={};exData.del.concat(exData.gone||[]).forEach(function(x){skip[x]=1;});
-    d.rows.forEach(function(r){var id=r.id||('sheet-'+r.time+'-'+r.text);if(skip[id])return;if(have[id]){have[id].synced=true;if(r.ko!=null&&!have[id].ko)have[id].ko=r.ko;return;}
-      var it={id:id,n:+r.n,tab:r.tab,sent:r.sent,text:r.text,ko:r.ko||'',time:r.time,synced:true};exData.items.push(it);have[id]=it;});
-    save('vq.ex',exData);syncLastPull=Date.now();
-    var ch=false;if(syncReady()){if(d.sync){if(!(auto.on&&!auto.paused))ch=syncApply(d.sync);saveRaw('vq.synclast',Date.now());}}
-    S.syncBusy=false;S.codeOk=!!d.sync;
-    S.exStatus=d.sync||!settings.syncOn?{ok:true,text:'✓ 동기화 완료 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+(ch?' · 다른 기기에서 바뀐 내용을 가져왔어요':' · 모든 기기가 같아요')}:
-      {ok:false,text:'내 예문은 연결됐지만 형광펜 동기화는 아직이에요. 아래 “연결 코드 업데이트”를 해 주세요.'};
-    if(show)render();else softRender();
-  }).catch(function(){S.syncBusy=false;S.exStatus={ok:false,text:'시트에 연결하지 못했어요. 인터넷 연결을 확인하거나, 아래 웹 앱 주소와 배포 설정(액세스: 모든 사용자)을 확인하세요.'};if(show)render();});}
+function exMergeRows(rows){var have={};exData.items.forEach(function(x){have[x.id]=x;});
+  var skip={};exData.del.concat(exData.gone||[]).forEach(function(x){skip[x]=1;});
+  rows.forEach(function(r){var id=r.id||('sheet-'+r.time+'-'+r.text);if(skip[id])return;if(have[id]){have[id].synced=true;if(r.ko!=null&&!have[id].ko)have[id].ko=r.ko;return;}
+    var it={id:id,n:+r.n,tab:r.tab,sent:r.sent,text:r.text,ko:r.ko||'',time:r.time,synced:true};exData.items.push(it);have[id]=it;});
+  save('vq.ex',exData);}
+function exPull(show){syncCycle(show);}
 function softRender(){var a=document.activeElement;if(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'))return;if(auto.on&&!auto.paused)return;if(S.view==='list'||S.view==='settings')render();}
-/* ---------- 기기 간 동기화: 형광펜 · 맞힌/다시 볼 카드 · Pin · 학습 설정 ---------- */
+/* ---------- 기기 간 동기화: 형광펜(모든 탭) · 맞힌/다시 볼 카드 · Pin · 학습 설정 ----------
+   카드 하나하나에 '바꾼 시각'을 붙여 두고, 시트의 것과 한 장씩 비교해 더 나중 것을 남깁니다.
+   그래서 두 기기에서 서로 다른 카드를 칠해도 둘 다 남고, 지운 카드는 다른 기기에서도 지워져요. */
 var SYNC_NAMES=['marks','bm','progress','prefs'],SYNC_SKIP={sheets:1,exUrl:1,syncOn:1};
-var syncT=null,syncDirtySet={},syncTimer=null,syncLastPull=0;
-function syncReady(){if(!syncT)syncT=load('vq.synct',{});return settings&&settings.syncOn&&settings.exUrl;}
+var syncMeta=null,syncSnap=null,syncTimer=null,syncLastPull=0,syncRunning=false,syncAgain=false;
 function syncGet(n){if(n==='marks')return marks;if(n==='bm')return bms;if(n==='progress')return progress;
   var o={};Object.keys(settings).forEach(function(k){if(!SYNC_SKIP[k])o[k]=settings[k];});return o;}
-function syncSet(n,v){if(!v||typeof v!=='object')return;
+function syncSet(n,v){
   if(n==='marks'){marks=v;saveRaw('vq.marks',marks);}
   else if(n==='bm'){bms=v;saveRaw('vq.bm',bms);}
   else if(n==='progress'){progress=v;saveRaw('vq.progress',progress);}
   else if(n==='prefs'){Object.keys(v).forEach(function(k){if(!SYNC_SKIP[k])settings[k]=v[k];});saveRaw('vq.settings',settings);
     document.documentElement.classList.toggle('no-zoom',settings.hlZoom===false);}}
-function syncDirty(n){if(typeof bms==='undefined'||typeof progress==='undefined')return;
-  if(!syncT)syncT=load('vq.synct',{});syncT[n]=Date.now();saveRaw('vq.synct',syncT);
-  syncDirtySet[n]=1;clearTimeout(syncTimer);syncTimer=setTimeout(syncPush,1500);}
-function syncBody(n){return JSON.stringify({action:'sync',key:n,t:syncT[n]||Date.now(),data:JSON.stringify(syncGet(n))});}
-function syncPush(beacon){if(!syncReady())return;var names=Object.keys(syncDirtySet);syncDirtySet={};
-  names.forEach(function(n){var body=syncBody(n);
-    if(beacon&&navigator.sendBeacon){try{if(navigator.sendBeacon(settings.exUrl,new Blob([body],{type:'text/plain;charset=utf-8'})))return;}catch(e){}}
-    fetch(settings.exUrl,{method:'POST',mode:'no-cors',keepalive:body.length<60000,headers:{'Content-Type':'text/plain;charset=utf-8'},body:body})
-      .then(function(){saveRaw('vq.synclast',Date.now());},function(){syncDirtySet[n]=1;});});}
-function syncEmpty(v){return !v||!Object.keys(v).length;}
-function syncMerge(n,remote){ /* 이 기기에서 처음 동기화할 때: 서로의 형광펜·기록을 합칩니다 */
-  var local=syncGet(n),out={};if(n==='prefs')return remote;
-  Object.keys(remote).forEach(function(k){out[k]=remote[k];});
-  Object.keys(local).forEach(function(k){if(n==='bm'&&out[k]!=null)return;if(n==='progress'&&out[k]==='ok')return;out[k]=local[k];});return out;}
-function syncApply(remote){if(!remote)return false;var changed=false;
-  SYNC_NAMES.forEach(function(n){var r=remote[n],lt=syncT[n]||0,rv=null;
-    if(r&&r.data){try{rv=JSON.parse(r.data);}catch(e){rv=null;}}
-    if(rv&&r.t>lt){
-      if(!lt&&!syncEmpty(syncGet(n))&&n!=='prefs'){var m=syncMerge(n,rv);syncSet(n,m);syncT[n]=Date.now();syncDirtySet[n]=1;}
-      else{syncSet(n,rv);syncT[n]=r.t;}
-      changed=true;}
-    else if((!rv&&(lt||!syncEmpty(syncGet(n))))||(rv&&r.t<lt)){if(!lt)syncT[n]=Date.now();syncDirtySet[n]=1;}});
-  saveRaw('vq.synct',syncT);if(Object.keys(syncDirtySet).length)syncPush();return changed;}
-function syncPullSoon(){if(Date.now()-syncLastPull>15000)exPull(false);}
+function syncReady(){return settings&&settings.syncOn&&settings.exUrl;}
+function syncKeep(){saveRaw('vq.syncm',syncMeta);saveRaw('vq.syncs',syncSnap);}
+function syncInit(){if(syncMeta)return;syncMeta=load('vq.syncm',null);syncSnap=load('vq.syncs',null);
+  if(!syncMeta||!syncSnap){syncMeta={};syncSnap={};}
+  SYNC_NAMES.forEach(function(n){if(syncMeta[n]&&syncSnap[n])return;syncMeta[n]={};syncSnap[n]={};
+    var o=syncGet(n);Object.keys(o).forEach(function(k){syncMeta[n][k]=0;syncSnap[n][k]=JSON.stringify(o[k]);});});
+  syncKeep();}
+function syncDirty(n){if(typeof marks==='undefined'||typeof bms==='undefined'||typeof progress==='undefined'||!marks||!bms||!progress)return;
+  syncInit();var o=syncGet(n),m=syncMeta[n],sn=syncSnap[n],now=Date.now(),ch=false;
+  Object.keys(o).forEach(function(k){var j=JSON.stringify(o[k]);if(sn[k]!==j){sn[k]=j;m[k]=now;ch=true;}});
+  Object.keys(sn).forEach(function(k){if(sn[k]!=null&&!Object.prototype.hasOwnProperty.call(o,k)){sn[k]=null;m[k]=now;ch=true;}});
+  if(!ch)return;syncKeep();clearTimeout(syncTimer);syncTimer=setTimeout(function(){syncTimer=null;syncCycle(false);},900);}
+function syncItems(r){if(!r||!r.data)return {};var d;try{d=JSON.parse(r.data);}catch(e){return {};}
+  if(d&&d.v===2&&d.items)return d.items;
+  var out={};Object.keys(d||{}).forEach(function(k){out[k]=[JSON.stringify(d[k]),r.t||0];});return out;}
+function syncBuild(sn){var o={};Object.keys(sn).forEach(function(k){if(sn[k]!=null){try{o[k]=JSON.parse(sn[k]);}catch(e){}}});return o;}
+function syncSend(n,t,items){var body=JSON.stringify({action:'sync',key:n,t:t,data:JSON.stringify({v:2,items:items})});
+  fetch(settings.exUrl,{method:'POST',mode:'no-cors',keepalive:body.length<60000,headers:{'Content-Type':'text/plain;charset=utf-8'},body:body}).catch(function(){});}
+function syncMergeAll(remote){syncInit();var changed=false,now=Date.now();
+  SYNC_NAMES.forEach(function(n){var ri=syncItems(remote[n]),m=syncMeta[n],sn=syncSnap[n],localCh=false,remCh=!remote[n],items={},keys={};
+    Object.keys(ri).forEach(function(k){keys[k]=1;});Object.keys(sn).forEach(function(k){keys[k]=1;});
+    Object.keys(keys).forEach(function(k){var r=ri[k],has=Object.prototype.hasOwnProperty.call(sn,k),lv=has?sn[k]:null,lt=has?(m[k]||0):-1;
+      if(r&&r[1]>lt){if(!has||lv!==r[0]){sn[k]=r[0];localCh=true;}m[k]=r[1];items[k]=[r[0],r[1]];}
+      else{items[k]=[lv,Math.max(lt,0)];if(!r||r[0]!==lv||r[1]!==items[k][1])remCh=true;}});
+    Object.keys(items).forEach(function(k){if(items[k][0]===null&&now-items[k][1]>60*864e5){delete items[k];delete sn[k];delete m[k];remCh=true;}});
+    if(localCh){syncSet(n,syncBuild(sn));changed=true;}
+    if(remCh)syncSend(n,Math.max(now,((remote[n]&&remote[n].t)||0)+1),items);});
+  syncKeep();return changed;}
+function syncCycle(show){if(!settings.exUrl){if(show){S.exStatus={ok:false,text:'웹 앱 주소가 비어 있어요.'};render();}return;}
+  if(syncRunning){syncAgain=true;return;}syncRunning=true;S.syncBusy=true;if(show||S.view==='settings')softRender();
+  var busyAuto=auto.on&&!auto.paused;
+  fetch(settings.exUrl).then(function(r){return r.json();}).then(function(d){
+    if(!d||!d.rows)throw new Error('bad');
+    exMergeRows(d.rows);syncLastPull=Date.now();S.codeOk=!!d.sync;var ch=false;
+    if(d.sync&&settings.syncOn){if(busyAuto)syncAgain=true;else{ch=syncMergeAll(d.sync);saveRaw('vq.synclast',Date.now());}}
+    S.exStatus=d.sync||!settings.syncOn?{ok:true,text:'✓ 동기화 완료 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+(ch?' · 다른 기기에서 바뀐 내용을 가져왔어요':' · 모든 기기가 같아요')}:
+      {ok:false,text:'내 예문은 연결됐지만 형광펜 동기화는 아직이에요. 아래 “연결 코드 업데이트”를 해 주세요.'};
+  }).catch(function(){S.exStatus={ok:false,text:'시트에 연결하지 못했어요. 인터넷 연결을 확인하거나, 아래 웹 앱 주소와 배포 설정(액세스: 모든 사용자)을 확인하세요.'};})
+  .then(function(){syncRunning=false;S.syncBusy=false;if(show)render();else softRender();
+    if(syncAgain){syncAgain=false;setTimeout(function(){syncCycle(false);},auto.on&&!auto.paused?30000:400);}});}
+function syncPullSoon(){if(Date.now()-syncLastPull>10000)syncCycle(false);}
 function exBox(w,k,st){var L=exFor(w.n);
   function item(x){return '<li class="ex-it"><div class="ex-tx"><div class="ja ex-ja">'+ruby(x.text,true)+'</div>'+
       (x.ko?'<div class="ex-ko">'+esc(x.ko)+'</div>':'')+
@@ -1064,7 +1073,7 @@ function viewResult(){
 }
 
 /* ---------- 설정·시트 ---------- */
-var MANUAL=[["① 처음 시작하기", "<ul><li>휴대폰 크롬에서 <b>humbort0.github.io/jp-en-vocab</b>를 열고 메뉴의 <b>홈 화면에 추가(앱 설치)</b>를 누르면 앱처럼 쓸 수 있어요.</li><li>맨 위 탭: <b>일단어</b>(일본어 단어) · <b>일 패턴</b>(일본어 패턴) · <b>일문짱</b>(문장 맞추기) · <b>일문섞</b>(문장 바꿔 만들기) · <b>영어</b>. 일단어·영어는 그 아래에서 초급·중급·고급(영어는 숙어까지)을 고릅니다.</li><li>새 기능이 안 보이면 앱을 <b>완전히 닫았다가</b> 다시 여세요.</li></ul>"], ["② 카드 보기 · 형광펜", "<ul><li>카드를 <b>한 번 누르면 노란 형광펜</b>, 다시 누르면 지워져요.</li><li>오른쪽 <b>⌄</b>를 누르면 펼쳐져요. 일본어·예문·단어는 누르면 소리로 읽어 줘요.</li><li>카드 색: <b>노랑</b> 형광펜 · <b>민트</b> 퀴즈에서 맞힌 카드 · <b>크림</b> 다시 볼 카드.</li><li>오른쪽 위 작은 숫자는 목록에서 몇 번째인지예요.</li><li>위의 <b>품사·테마·장면 버튼</b>을 여러 개 함께 눌러 원하는 것만 볼 수 있어요. 0개인 버튼은 흐리게 보여요.</li><li><b>전체 선택</b> 스위치를 켜면 지금 보이는 카드에 모두 형광펜이 칠해져요. 끌 때는 실수를 막으려고 두 번 밀어야 해요.</li></ul>"], ["③ 형광펜 카드 듣기 · 자동 읽기", "<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>는 카드를 하나씩 펼쳐 읽고 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문<br>· 일 패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: 분석 카드 하나씩 → 전체 문장 (읽는 카드가 민트 테두리로 표시돼요)</li><li>반복 횟수, <b>📘 해설도 읽기</b>, 읽는 카드 확대는 아래 <b>학습 설정</b>에서 정해요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>"], ["④ 따라다니는 버튼 · Pin 책갈피", "<ul><li>형광펜 카드 듣기를 켜면 오른쪽 아래에 반투명 버튼이 따라다녀요. <b>큰 버튼</b> 시작·일시 정지·이어 읽기 · <b>◀ ▶</b> 이전·다음 · <b>■</b> 멈추기 · 위의 <b>숫자</b>를 누르면 지금 카드로 이동. 끌어서 옮길 수 있어요.</li><li>자동 읽기를 하면 읽는 카드에 <b>Pin</b>이 꽂혀서, 앱을 껐다 켜도(다른 기기에서도) 그 카드부터 이어 읽어요. 카드 오른쪽 위 동그란 Pin을 눌러 직접 꽂거나 뺄 수도 있어요.</li><li>시작 순서: Pin 카드 → 펼쳐 둔 카드 → 처음부터. 끝까지 읽으면 Pin이 빠져요.</li></ul>"], ["⑤ 퀴즈", "<ul><li><b>퀴즈 시작</b>을 누르면 지금 목록에서 뜻 맞히기 문제가 나와요(일문섞 제외). 문제 수는 학습 설정에서 정해요.</li><li>틀리면 2번까지 다시 도전할 수 있고, 읽기 → 예문 → 보기 줄이기 순서로 힌트가 나와요.</li><li>맞힌 카드는 민트, 끝내 틀린 카드는 크림색이 돼요.</li></ul>"], ["⑥ 일문짱 — 문장 완성하기", "<ul><li>펼치면 문장이 <b>분석 카드</b>로 쪼개지는데, 일본어는 가려지고 한국어 뜻만 보여요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 채우세요. 맞히면 읽어 주고 변화 설명(예: 気楽だ → 気楽に)이 나와요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>이 보여요. <b>다시 풀기</b> · <b>정답 보기</b>도 있어요.</li><li>초록 카드는 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li><li>일문짱 퀴즈는 한국어 문장을 보고, 조사·끝말이 살짝 다른 일본어 문장 4개 중 정답을 고르는 방식이에요.</li></ul>"], ["⑦ 일문섞 — 바꿔 끼워 새 문장 만들기", "<ul><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 누르면 그 자리의 보기가 나오고, 보기를 누르면 카드가 바뀌며(노란 카드) 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li><b>🔍 문장 확인</b>: 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li><b><span class=\"ok-chk\">✔</span> AI에게 확인받기</b>를 펼치면 문장을 직접 고쳐 쓰고 <b>Claude / ChatGPT / Gemini</b>에게 물어볼 수 있어요. 요미가나·판정·해석·고친 문장·비슷한 예문 3개를 묻는 질문이 자동으로 만들어지고 복사돼요. (Gemini는 붙여 넣기만 하면 돼요.)</li></ul>"], ["⑧ 내 예문", "<ul><li>일문섞 카드를 펼치면 <b>📝 내 예문</b>이 있어요. <b>✏️ 예문 쓰기</b>를 눌러 펼친 뒤 <b>일본어</b>와 <b>한국어 뜻</b>을 적고 <b>예문 저장</b>.</li><li>저장한 예문은 일본어 밑에 뜻이 보이는 카드로 계속 쌓여요. <b>▶</b> 듣기 · <b>삭제</b>(한 번 더 <b>삭제할게요</b>를 눌러야 지워져요).</li><li>요미가나는 漢字(かんじ)처럼 괄호로 적으면 위에 표시돼요.</li><li>예문은 구글 시트 「일문 내 예문 모음」에 저장되고 시트에서도 지워져요.</li></ul>"], ["⑨ 기기 간 동기화", "<ul><li>휴대폰·컴퓨터 어디서 열어도 <b>형광펜 카드 · 맞힌/다시 볼 카드 · Pin · 학습 설정 · 내 예문</b>이 같아져요. 다른 기기에서 따로 설정할 것은 없어요.</li><li>앱을 열 때와 다시 돌아올 때 가져오고, 바꾸면 몇 초 안에 올려요. 바로 맞추고 싶으면 <b>시트 연결·설정 → 지금 동기화</b>.</li><li>이 기기에서 처음 동기화할 때는 이 기기의 형광펜과 시트의 형광펜을 <b>합쳐요</b>. 그 뒤로는 나중에 바꾼 쪽이 남아요.</li><li>인터넷이 없을 때 바꾼 것도 다음에 연결되면 올라가요.</li></ul>"], ["⑩ 탭을 오갈 때 · 앱을 닫을 때", "<ul><li>탭을 오가도 각 탭의 형광펜 모음, 버튼 선택, 펼친 카드, 일시 정지 위치가 그대로 남아요. 읽는 중에 다른 탭으로 가면 자동으로 일시 정지돼요.</li><li>앱을 완전히 닫으면 화면 상태는 처음으로 돌아가지만, 형광펜·Pin·학습 기록·예문은 계속 남아요.</li></ul>"], ["⑪ 구글 시트 고치기", "<ul><li>단어·패턴·문장은 모두 구글 시트에서 불러와요. 아래 <b>시트 열기 ↗</b>로 고친 뒤 <b>시트에서 불러오기</b>를 누르면 반영돼요.</li><li>칸 적는 법은 <b>시트 양식 보기</b>에 있어요. 요미가나는 한자 바로 뒤 괄호에 적고, 칸 맨 앞에 작은따옴표(')는 쓰지 마세요(「」나 ‘’를 쓰세요).</li></ul>"], ["⑫ 이럴 땐 이렇게", "<ul><li><b>새 기능이 안 보여요</b> → 앱을 완전히 닫았다 다시 열기.</li><li><b>다른 기기와 형광펜이 달라요</b> → 두 기기 모두 <b>지금 동기화</b>. “Apps Script 코드를 새 버전으로” 안내가 나오면 <b>연결 코드 업데이트</b> 순서대로 한 번만 하면 돼요.</li><li><b>소리가 안 나요</b> → 휴대폰 무음·미디어 음량을 확인하고, 일본어 음성이 설치돼 있는지 확인하세요.</li><li><b>시트를 고쳤는데 그대로예요</b> → <b>시트에서 불러오기</b>를 누르세요.</li></ul>"]];
+var MANUAL=[["① 처음 시작하기", "<ul><li>휴대폰 크롬에서 <b>humbort0.github.io/jp-en-vocab</b>를 열고 메뉴의 <b>홈 화면에 추가(앱 설치)</b>를 누르면 앱처럼 쓸 수 있어요.</li><li>맨 위 탭: <b>일단어</b>(일본어 단어) · <b>일패턴</b>(일본어 패턴) · <b>일문짱</b>(문장 맞추기) · <b>일문섞</b>(문장 바꿔 만들기) · <b>영어</b>. 일단어·영어는 그 아래에서 초급·중급·고급(영어는 숙어까지)을 고릅니다.</li><li>새 기능이 안 보이면 앱을 <b>완전히 닫았다가</b> 다시 여세요.</li></ul>"], ["② 카드 보기 · 형광펜", "<ul><li>카드를 <b>한 번 누르면 노란 형광펜</b>, 다시 누르면 지워져요.</li><li>오른쪽 <b>⌄</b>를 누르면 펼쳐져요. 일본어·예문·단어는 누르면 소리로 읽어 줘요.</li><li>카드 색: <b>노랑</b> 형광펜 · <b>민트</b> 퀴즈에서 맞힌 카드 · <b>크림</b> 다시 볼 카드.</li><li>오른쪽 위 작은 숫자는 목록에서 몇 번째인지예요.</li><li>위의 <b>품사·테마·장면 버튼</b>을 여러 개 함께 눌러 원하는 것만 볼 수 있어요. 0개인 버튼은 흐리게 보여요.</li><li><b>전체 선택</b> 스위치를 켜면 지금 보이는 카드에 모두 형광펜이 칠해져요. 끌 때는 실수를 막으려고 두 번 밀어야 해요.</li></ul>"], ["③ 형광펜 카드 듣기 · 자동 읽기", "<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>는 카드를 하나씩 펼쳐 읽고 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문<br>· 일패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: 분석 카드 하나씩 → 전체 문장 (읽는 카드가 민트 테두리로 표시돼요)</li><li>반복 횟수, <b>📘 해설도 읽기</b>, 읽는 카드 확대는 아래 <b>학습 설정</b>에서 정해요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>"], ["④ 따라다니는 버튼 · Pin 책갈피", "<ul><li>형광펜 카드 듣기를 켜면 오른쪽 아래에 반투명 버튼이 따라다녀요. <b>큰 버튼</b> 시작·일시 정지·이어 읽기 · <b>◀ ▶</b> 이전·다음 · <b>■</b> 멈추기 · 위의 <b>숫자</b>를 누르면 지금 카드로 이동. 끌어서 옮길 수 있어요.</li><li>자동 읽기를 하면 읽는 카드에 <b>Pin</b>이 꽂혀서, 앱을 껐다 켜도(다른 기기에서도) 그 카드부터 이어 읽어요. 카드 오른쪽 위 동그란 Pin을 눌러 직접 꽂거나 뺄 수도 있어요.</li><li>시작 순서: Pin 카드 → 펼쳐 둔 카드 → 처음부터. 끝까지 읽으면 Pin이 빠져요.</li></ul>"], ["⑤ 퀴즈", "<ul><li><b>퀴즈 시작</b>을 누르면 지금 목록에서 뜻 맞히기 문제가 나와요(일문섞 제외). 문제 수는 학습 설정에서 정해요.</li><li>틀리면 2번까지 다시 도전할 수 있고, 읽기 → 예문 → 보기 줄이기 순서로 힌트가 나와요.</li><li>맞힌 카드는 민트, 끝내 틀린 카드는 크림색이 돼요.</li></ul>"], ["⑥ 일문짱 — 문장 완성하기", "<ul><li>펼치면 문장이 <b>분석 카드</b>로 쪼개지는데, 일본어는 가려지고 한국어 뜻만 보여요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 채우세요. 맞히면 읽어 주고 변화 설명(예: 気楽だ → 気楽に)이 나와요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>이 보여요. <b>다시 풀기</b> · <b>정답 보기</b>도 있어요.</li><li>초록 카드는 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li><li>일문짱 퀴즈는 한국어 문장을 보고, 조사·끝말이 살짝 다른 일본어 문장 4개 중 정답을 고르는 방식이에요.</li></ul>"], ["⑦ 일문섞 — 바꿔 끼워 새 문장 만들기", "<ul><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 누르면 그 자리의 보기가 나오고, 보기를 누르면 카드가 바뀌며(노란 카드) 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li><b>🔍 문장 확인</b>: 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li><b><span class=\"ok-chk\">✔</span> AI에게 확인받기</b>를 펼치면 문장을 직접 고쳐 쓰고 <b>Claude / ChatGPT / Gemini</b>에게 물어볼 수 있어요. 요미가나·판정·해석·고친 문장·비슷한 예문 3개를 묻는 질문이 자동으로 만들어지고 복사돼요. (Gemini는 붙여 넣기만 하면 돼요.)</li></ul>"], ["⑧ 내 예문", "<ul><li>일문섞 카드를 펼치면 <b>📝 내 예문</b>이 있어요. <b>✏️ 예문 쓰기</b>를 눌러 펼친 뒤 <b>일본어</b>와 <b>한국어 뜻</b>을 적고 <b>예문 저장</b>.</li><li>저장한 예문은 일본어 밑에 뜻이 보이는 카드로 계속 쌓여요. <b>▶</b> 듣기 · <b>삭제</b>(한 번 더 <b>삭제할게요</b>를 눌러야 지워져요).</li><li>요미가나는 漢字(かんじ)처럼 괄호로 적으면 위에 표시돼요.</li><li>예문은 구글 시트 「일문 내 예문 모음」에 저장되고 시트에서도 지워져요.</li></ul>"], ["⑨ 기기 간 동기화", "<ul><li>휴대폰·컴퓨터 어디서 열어도 <b>형광펜 카드 · 맞힌/다시 볼 카드 · Pin · 학습 설정 · 내 예문</b>이 같아져요. 다른 기기에서 따로 설정할 것은 없어요.</li><li>앱을 열 때와 다시 돌아올 때 가져오고, 바꾸면 몇 초 안에 올려요. 바로 맞추고 싶으면 <b>시트 연결·설정 → 지금 동기화</b>.</li><li>형광펜은 <b>카드 한 장씩</b> 비교해서 합쳐요. 휴대폰에서 칠한 카드와 컴퓨터에서 칠한 카드가 모두 남고, 한쪽에서 지운 카드는 다른 쪽에서도 지워져요. 같은 카드를 양쪽에서 바꾸면 나중에 바꾼 쪽이 남아요.</li><li>인터넷이 없을 때 바꾼 것도 다음에 연결되면 올라가요.</li></ul>"], ["⑩ 탭을 오갈 때 · 앱을 닫을 때", "<ul><li>탭을 오가도 각 탭의 형광펜 모음, 버튼 선택, 펼친 카드, 일시 정지 위치가 그대로 남아요. 읽는 중에 다른 탭으로 가면 자동으로 일시 정지돼요.</li><li>앱을 완전히 닫으면 화면 상태는 처음으로 돌아가지만, 형광펜·Pin·학습 기록·예문은 계속 남아요.</li></ul>"], ["⑪ 구글 시트 고치기", "<ul><li>단어·패턴·문장은 모두 구글 시트에서 불러와요. 아래 <b>시트 열기 ↗</b>로 고친 뒤 <b>시트에서 불러오기</b>를 누르면 반영돼요.</li><li>칸 적는 법은 <b>시트 양식 보기</b>에 있어요. 요미가나는 한자 바로 뒤 괄호에 적고, 칸 맨 앞에 작은따옴표(')는 쓰지 마세요(「」나 ‘’를 쓰세요).</li></ul>"], ["⑫ 이럴 땐 이렇게", "<ul><li><b>새 기능이 안 보여요</b> → 앱을 완전히 닫았다 다시 열기.</li><li><b>다른 기기와 형광펜이 달라요</b> → 두 기기 모두 <b>지금 동기화</b>. “Apps Script 코드를 새 버전으로” 안내가 나오면 <b>연결 코드 업데이트</b> 순서대로 한 번만 하면 돼요.</li><li><b>소리가 안 나요</b> → 휴대폰 무음·미디어 음량을 확인하고, 일본어 음성이 설치돼 있는지 확인하세요.</li><li><b>시트를 고쳤는데 그대로예요</b> → <b>시트에서 불러오기</b>를 누르세요.</li></ul>"]];
 function manualHtml(){return '<section class="panel manual"><h2>📖 사용 설명서</h2><p class="note">궁금한 항목을 눌러 펼쳐 보세요.</p>'+
   MANUAL.map(function(m){return '<details class="more"><summary>'+m[0]+'</summary><div class="man-body">'+m[1]+'</div></details>';}).join('')+'</section>';}
 function viewSettings(){
@@ -1074,7 +1083,7 @@ function viewSettings(){
       return '<li><span class="sh-name">'+sheetLabel(l,i)+'</span><span class="sh-n">'+(from?n+'개':'—')+'</span>'+
         (u?'<a class="sh-open" href="'+esc(u)+'" target="_blank" rel="noopener">시트 열기 ↗</a>':'<span class="sh-open off">주소 없음</span>')+'</li>';}).join('');}).join('');
   return manualHtml()+'<section class="panel"><h2>구글 시트에서 불러오기</h2>'+
-    '<p class="note">구글 시트 10개(일단어 3 · 일 패턴 1 · 일문짱 1 · 일문섞 1 · 영어 4)에서 불러옵니다. 시트에서 내용을 고치거나 추가한 뒤 아래 버튼을 누르면 앱에 반영됩니다.</p>'+
+    '<p class="note">구글 시트 10개(일단어 3 · 일패턴 1 · 일문짱 1 · 일문섞 1 · 영어 4)에서 불러옵니다. 시트에서 내용을 고치거나 추가한 뒤 아래 버튼을 누르면 앱에 반영됩니다.</p>'+
     '<ul class="sheets">'+rows+'</ul>'+
     '<button type="button" class="cta block" data-act="fetch">시트에서 불러오기</button>'+st+
     '<details class="more"><summary>시트 양식 보기</summary>'+
@@ -1099,9 +1108,9 @@ function viewSettings(){
     '</details></section>'+
     '<section class="panel"><h2>🔄 기기 간 동기화 · 내 예문</h2>'+
     '<p class="note">이 앱은 내 구글 시트 <a href="'+EX_SHEET+'" target="_blank" rel="noopener">일문 내 예문 모음 ↗</a>에 미리 연결돼 있어요. 휴대폰·컴퓨터 어디서 열어도 <b>따로 설정할 것 없이</b> 아래 내용이 같아져요.</p>'+
-    '<ul class="sync-list"><li>🟨 형광펜 칠한 카드</li><li>🟩 퀴즈에서 맞힌 카드(민트) · 다시 볼 카드</li><li>📌 Pin 책갈피</li><li>⚙️ 학습 설정(반복 횟수·해설 읽기·확대 등)</li><li>📝 일문섞 내 예문</li></ul>'+
+    '<ul class="sync-list"><li>🟨 형광펜 칠한 카드 (일단어·일패턴·일문짱·일문섞·영어 모두)</li><li>🟩 퀴즈에서 맞힌 카드(민트) · 다시 볼 카드</li><li>📌 Pin 책갈피</li><li>⚙️ 학습 설정(반복 횟수·해설 읽기·확대 등)</li><li>📝 일문섞 내 예문</li></ul>'+
     '<label class="check"><input id="in-sync" type="checkbox"'+(settings.syncOn?' checked':'')+'>기기 간 동기화 사용</label>'+
-    '<p class="note">앱을 열 때와 다시 돌아올 때 시트에서 가져오고, 바꾸면 몇 초 안에 시트로 올려요. 두 기기에서 같은 걸 동시에 바꾸면 나중에 바꾼 쪽이 남아요.</p>'+
+    '<p class="note">앱을 열 때와 다시 돌아올 때 시트에서 가져오고, 바꾸면 몇 초 안에 시트로 올려요. 카드 한 장씩 비교해서 합치기 때문에, 두 기기에서 서로 다른 카드를 칠해도 모두 남아요. 같은 카드를 양쪽에서 바꾸면 나중에 바꾼 쪽이 남아요.</p>'+
     '<button type="button" class="cta block" data-act="exsync"'+(S.syncBusy?' disabled':'')+'>'+(S.syncBusy?'동기화 중…':'지금 동기화')+'</button>'+
     (S.exStatus?'<div class="status '+(S.exStatus.ok?'fine':'err')+'" role="status">'+esc(S.exStatus.text)+'</div>':'')+
     (function(){var t=load('vq.synclast',0);return '<p class="note">마지막 동기화: '+(t?new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'아직 없음')+' · 내 예문 '+exData.items.length+'개'+(exData.items.filter(function(x){return !x.synced;}).length?' (올리는 중 '+exData.items.filter(function(x){return !x.synced;}).length+'개)':'')+'</p>';})()+
@@ -1370,7 +1379,7 @@ function wakeSync(){
   }catch(e){}
 }
 document.addEventListener('visibilitychange',wakeSync);
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')syncPullSoon();else if(Object.keys(syncDirtySet).length){clearTimeout(syncTimer);syncPush(true);}});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')syncPullSoon();else if(syncTimer){clearTimeout(syncTimer);syncTimer=null;syncCycle(false);}});
 function pauseNow(){if(!auto.on||auto.paused)return;auto.paused=true;auto.token++;clearTimeout(auto.timer);try{window.speechSynthesis.cancel();}catch(e){}
   var L=studyList();if(auto.i<L.length){S.opened={};S.opened[key(S.lang,L[auto.i])]=1;}}
 function autoPause(){if(!auto.on)return;
@@ -1467,7 +1476,7 @@ app.addEventListener('click',function(e){
   else if(a==='again'){S.lang=S.q.lang;startQuiz(S.q.results.filter(function(r){return r.r!=='ok';}).map(function(r){return r.w;}),true);}
   else if(a==='list'){S.view='list';render();}
   else if(a==='fetch')doFetch();
-  else if(a==='exsync'){exPush();syncPush();exPull(true);}
+  else if(a==='exsync'){exPush();syncCycle(true);}
   else if(a==='syncdefault'){settings.exUrl=SYNC_URL;saveRaw('vq.settings',settings);exPull(true);}
   else if(a==='paste')doPaste();
   else if(a==='sample'){data={ja:SAMPLE.ja,en:SAMPLE.en,jp:data.jp,js:data.js,jm:data.jm,v:data.v,src:{ja:'sample',en:'sample',jp:data.src.jp,js:data.src.js,jm:data.src.jm}};save('vq.data',data);S.status={ok:true,text:'샘플 단어로 되돌렸습니다.'};render();}
@@ -1498,7 +1507,7 @@ app.addEventListener('change',function(e){
   else if(e.target.id==='in-readhint'){settings.readHint=e.target.checked;save('vq.settings',settings);}
 });
 render();
-try{exPush();exPull(false);}catch(e){}
+try{syncInit();exPush();syncCycle(false);}catch(e){}
 try{if('serviceWorker' in navigator&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
 if(data.src.ja==='sample'||data.src.en==='sample'||!(data.en[3]&&data.en[3].length)||!(data.jp[0]&&data.jp[0].length)||!(data.js[0]&&data.js[0].length)||data.v!==5)doFetch();
 })();
