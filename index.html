@@ -229,8 +229,9 @@ table.g td{font-weight:700}
 .sx-v.warn{color:#b26a00;font-weight:700;font-size:.92rem;line-height:1.6}
 .sx-ai{background:#f4fbfa;border-radius:14px;padding:6px 12px 12px}
 .sx-ai summary{font-weight:800;color:#2d7f78}
+.ok-chk{color:#f08a24;font-weight:900}
 .sx-free{width:100%;min-height:84px;border-radius:12px;border:1.5px solid var(--mint);padding:10px;font-size:1rem;line-height:1.7;background:#fff;box-sizing:border-box;margin:6px 0 8px}
-.ai-btn{border-radius:999px;padding:10px 16px;font-weight:800;background:linear-gradient(135deg,#7cc9c2,#9ed8d4);color:#123}
+.ai-btn{border-radius:999px;padding:10px 14px;flex:1 1 30%;font-weight:800;background:linear-gradient(135deg,#7cc9c2,#9ed8d4);color:#123}
 .q-ko{font-size:1.2rem;font-weight:800;line-height:1.6;text-align:center}
 .js-choices .choice{text-align:left;line-height:2;font-size:1.02rem;padding:10px 14px}
 .duo{display:grid;grid-template-columns:1fr;gap:10px}
@@ -733,17 +734,18 @@ function jmState(w,k){var st=S.jm[k];if(!st){var first=-1;(w.chips||[]).some(fun
 function jmChip(w,st,i){var o=st.pick[i];return o!=null&&w.swaps[i]&&w.swaps[i][o]?{jp:w.swaps[i][o].jp,ko:w.swaps[i][o].ko,note:'',g:0,alt:w.swaps[i][o]}:w.chips[i];}
 function jmSentence(w,st){return tplOf(w).map(function(t){return t.t!=null?t.t:jmChip(w,st,t.c).jp;}).join('');}
 function aiPrompt(w,mine,changes){
-  return '일본어 문장을 검토해 주세요.\n\n[원래 문장]\n'+plain(w.word)+'\n('+w.meaning+')\n\n[내가 바꿔 만든 문장]\n'+plain(mine)+'\n'+
+  return '일본어 문장을 검토해 주세요. 답은 최대한 짧게 요약해서 핵심만 말해 주세요. 일본어를 쓸 때는 한자마다 요미가나를 괄호로 붙여 주세요. 예: 友達(ともだち)\n\n[원래 문장]\n'+plain(w.word)+'\n('+w.meaning+')\n\n[내가 만든 문장]\n'+plain(mine)+'\n'+
     (changes?'\n[보기에서 바꾼 부분]\n'+changes+'\n':'')+
-    '\n1. 문법적으로 맞는지, 일본인이 듣기에 자연스러운지 판단해 주세요.\n2. 한국어로 무슨 뜻인지 해석해 주세요.\n3. 어색하거나 틀린 곳이 있으면 이유와 함께 고쳐 주세요.\n4. 같은 뜻을 더 자연스럽게 말하는 Best 표현을 2~3개, 요미가나(한자 읽기)와 함께 알려 주세요.';}
+    '\n아래 형식으로만 답해 주세요.\n1. 판정: ○ 자연스러움 / △ 조금 어색 / × 틀림 중 하나와 이유 한 줄\n2. 해석: 내가 만든 문장의 한국어 뜻 한 줄\n3. 고친 문장: 어색하거나 틀렸다면 자연스럽게 고친 핵심 문장 하나만(요미가나 포함)과 한 줄 설명. 자연스러우면 "그대로 좋아요"\n4. 비슷한 예문 3개: 같은 표현을 쓴 다른 예문 3개를 요미가나와 한국어 해석과 함께';}
 function jmChanges(w,st){return Object.keys(st.pick).filter(function(i){return st.pick[i]!=null;}).map(function(i){var a=w.swaps[i][st.pick[i]];return '- '+plain(w.chips[i].jp)+' → '+plain(a.jp)+' ('+a.ko+')';}).join('\n');}
 function aiBox(w,k,st,ns){
   var txt=st.free!=null?st.free:plain(ns);
-  return '<details class="more sx-ai"'+(st.aiOpen?' open':'')+' data-k="'+esc(k)+'"><summary>🤖 AI에게 확인받기 · 보기에 없는 표현으로 직접 고쳐 쓰기</summary>'+
-    '<p class="note">아래 칸의 문장을 마음대로 고쳐 쓴 뒤 버튼을 누르면, 검토를 부탁하는 질문이 만들어져 AI 앱(또는 웹)이 열려요. 열리지 않거나 질문이 비어 있으면 <b>질문 복사</b>를 눌러 붙여 넣으세요.</p>'+
+  return '<details class="more sx-ai"'+(st.aiOpen?' open':'')+' data-k="'+esc(k)+'"><summary><span class="ok-chk">✔</span> AI에게 확인받기 · 보기에 없는 표현으로 직접 고쳐 쓰기</summary>'+
+    '<p class="note">아래 칸의 문장을 마음대로 고쳐 쓴 뒤 버튼을 누르면, 검토를 부탁하는 질문이 만들어져 AI 앱(또는 웹)이 열려요. 버튼을 누르면 질문이 자동으로 복사되니, 열린 화면에 질문이 비어 있으면 붙여 넣기만 하세요. (Gemini는 질문을 자동으로 채워 주지 않아서, 열리면 붙여 넣어야 해요.)</p>'+
     '<textarea class="sx-free ja" data-free="'+esc(k)+'" spellcheck="false">'+esc(txt)+'</textarea>'+
     '<div class="row" style="flex:none"><button type="button" class="ai-btn" data-ai="claude" data-k="'+esc(k)+'">Claude에게 묻기</button>'+
     '<button type="button" class="ai-btn" data-ai="gpt" data-k="'+esc(k)+'">ChatGPT에게 묻기</button>'+
+    '<button type="button" class="ai-btn" data-ai="gemini" data-k="'+esc(k)+'">Gemini에게 묻기</button>'+
     '<button type="button" class="ghost" data-ai="copy" data-k="'+esc(k)+'">질문 복사</button></div>'+
     (S.copied===k?'<p class="note" style="margin:0;color:#178a62">✓ 질문을 복사했어요. AI 앱에 붙여 넣으세요.</p>':'')+'</details>';}
 function copyText(t){
@@ -767,12 +769,12 @@ function jmBody(w,k){
     if(!changed.length){h+='<p class="sx-v">아직 바꾼 곳이 없어요. 점선 카드를 눌러 표현을 바꿔 보세요.</p><div class="ex"><div class="ex-s ja">'+ruby(w.word,true)+'</div><div class="ex-t">'+esc(w.meaning)+'</div></div>';}
     else{
       var bests=[];
-      h+=(changed.length>=3?'<p class="sx-v warn">⚠ '+changed.length+'곳을 함께 바꿨어요. 하나하나는 검토된 표현이지만, 조합까지 자연스러운지는 아래 🤖 AI 확인으로 한 번 더 검토해 보세요.</p>':'<p class="sx-v ok">✓ 자연스러운 문장이에요</p>')+'<div class="ex"><div class="ex-s ja">'+ruby(ns,true)+'</div>'+
+      h+=(changed.length>=3?'<p class="sx-v warn">⚠ '+changed.length+'곳을 함께 바꿨어요. 하나하나는 검토된 표현이지만, 조합까지 자연스러운지는 아래 <span class="ok-chk">✔</span> AI 확인으로 한 번 더 검토해 보세요.</p>':'<p class="sx-v ok">✓ 자연스러운 문장이에요</p>')+'<div class="ex"><div class="ex-s ja">'+ruby(ns,true)+'</div>'+
         '<div class="ex-t">조각 뜻: '+ch.map(function(c,i){return esc(jmChip(w,st,i).ko);}).join(' / ')+'</div></div>'+
         '<div class="conj"><b>바꾼 부분</b><ul>'+changed.map(function(i){var a=w.swaps[i][st.pick[i]];if(a.tip&&a.tip.indexOf('👍')===0)bests.push(a);
           return '<li><span class="ja">'+ruby(ch[i].jp,true)+'</span> → <b class="ja">'+ruby(a.jp,true)+'</b> ('+esc(a.ko)+')'+(a.tip&&a.tip.indexOf('👍')!==0?'<br><small>'+ruby(a.tip,true)+'</small>':'')+'</li>';}).join('')+'</ul></div>';
       var tips=[];ch.forEach(function(c,i){(w.swaps[i]||[]).forEach(function(o){if(o.tip&&o.tip.indexOf('👍')===0&&st.pick[i]==null)tips.push(o);});});
-      h+='<div class="conj sx-best"><b>👍 Best 표현</b>'+(bests.length?bests.map(function(a){return '<p>'+ruby(a.tip.replace('👍','').trim(),true)+'</p>';}).join(''):changed.length>=3?'<p>여러 곳을 바꾼 문장의 Best 표현은 아래 <b>🤖 AI에게 확인받기</b>로 물어보면 자세히 알려 줘요.</p>':'<p>지금 고른 조합이 이 장면에서 그대로 자연스러워요. 원래 문장 「<span class="ja">'+ruby(w.word,true)+'</span>」와 비교해 소리 내어 읽어 보세요.</p>')+
+      h+='<div class="conj sx-best"><b>👍 Best 표현</b>'+(bests.length?bests.map(function(a){return '<p>'+ruby(a.tip.replace('👍','').trim(),true)+'</p>';}).join(''):changed.length>=3?'<p>여러 곳을 바꾼 문장의 Best 표현은 아래 <b><span class="ok-chk">✔</span> AI에게 확인받기</b>로 물어보면 자세히 알려 줘요.</p>':'<p>지금 고른 조합이 이 장면에서 그대로 자연스러워요. 원래 문장 「<span class="ja">'+ruby(w.word,true)+'</span>」와 비교해 소리 내어 읽어 보세요.</p>')+
         tips.map(function(a){return '<p>💡 <span class="ja">'+ruby(a.jp,true)+'</span>: '+ruby(a.tip.replace('👍','').trim(),true)+'</p>';}).join('')+'</div>'+
         '<p class="note" style="margin:0">보기에는 이 문장에 넣어도 말이 되도록 미리 검토한 표현만 들어 있어요. 원래 해석: '+esc(w.meaning)+'</p>';
     }
@@ -949,7 +951,7 @@ var MANUAL=[
  ['처음 시작하기','<ul><li>주소 <b>humbort0.github.io/jp-en-vocab</b> 를 휴대폰 크롬에서 열고 메뉴의 “홈 화면에 추가(앱 설치)”를 누르면 앱처럼 쓸 수 있어요.</li><li>맨 위 탭에서 공부할 것을 고릅니다 — <b>일단어</b>(일본어 단어) · <b>일 패턴</b>(일본어 패턴) · <b>일문짱</b>(일본어 문장 맞추기) · <b>일문섞</b>(문장 바꿔 만들기) · <b>영어</b>.</li><li>일단어·영어는 그 아래에서 초급·중급·고급(영어는 숙어까지)을 고릅니다.</li><li>새 기능이 안 보이면 새로고침하거나 앱을 완전히 닫았다 다시 여세요.</li></ul>'],
  ['카드 보는 법','<ul><li>카드를 <b>한 번 누르면 노란 형광펜</b>, 다시 누르면 지워져요.</li><li>오른쪽 <b>⌄</b>를 누르면 카드가 펼쳐집니다. 일본어·예문·활용형·단어는 누르면 소리로 읽어 줘요.</li><li>오른쪽 위 작은 숫자는 그 목록에서 몇 번째인지 나타냅니다.</li><li>위의 <b>품사·테마·장면 버튼</b>(명사·동사…, 식당·쇼핑…, 첫인사·카페에서…)을 여러 개 함께 눌러 원하는 것만 볼 수 있어요. 0개인 버튼은 흐리게 보여요.</li></ul>'],
  ['일문짱 — 문장 완성하기','<ul><li>닫힌 카드에는 일본어 문장(요미가나)과 한국어 해석이 한 줄씩 보여요.</li><li>펼치면 문장이 <b>분석 카드</b>로 쪼개져 나오는데, 아래 칸의 <b>한국어 뜻만</b> 보이고 위 칸의 일본어는 “?”로 가려져 있어요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 순서대로 채우세요. 맞히면 소리로 읽어 주고, 그 칸의 변화 설명(예: 気楽だ → 気楽に)이 나타나요. 틀리면 칸이 흔들려요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>(문법 규칙과 변화 줄)이 보입니다. <b>다시 풀기</b>로 처음부터, <b>정답 보기</b>로 바로 확인할 수 있어요.</li><li><b>문장 듣기</b>를 누르면 읽는 부분의 분석 카드가 민트색으로 커지고, 맞힌 분석 카드를 누르면 그 조각만 읽어 줘요.</li><li><b>퀴즈 시작</b>: 한국어 문장을 보고, 조사·끝말·단어가 살짝 다른 비슷한 일본어 문장 4개 중에서 정답을 고르는 문제가 나와요.</li><li>초록 카드는 원형에서 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li></ul>'],
- ['일문섞 — 바꿔 끼워 새 문장 만들기','<ul><li>1~88번 문장이 분석 카드로 다 보이는 상태로 열려요.</li><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 처음엔 첫 번째 자리의 보기가 열려 있고, 다른 점선 카드를 누르면 그 자리의 보기가 나와요.</li><li>보기를 누르면 카드가 그 표현으로 바뀌고(노란 카드) 소리로 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li><b>🔍 문장 확인</b>을 누르면 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li>점선 카드는 문장의 대부분 조각(명사·조사·형용사·동사 끝말·접속 표현)에 있어서, 여러 곳을 함께 바꾸면 문장 구조가 꽤 달라져요. 보기 하나하나는 그 자리에 넣어도 말이 되도록 미리 검토해 둔 표현이에요.</li><li>여러 곳을 함께 바꿨거나 보기에 없는 표현을 쓰고 싶으면 <b>🤖 AI에게 확인받기</b>를 펼쳐 문장을 직접 고쳐 쓴 뒤 <b>Claude에게 묻기 / ChatGPT에게 묻기</b>를 누르세요. 검토 질문(원래 문장·내 문장·바꾼 부분·Best 표현 요청)이 자동으로 만들어져 열리고, 동시에 복사돼서 안 열리면 붙여 넣기만 하면 돼요.</li></ul>'],
+ ['일문섞 — 바꿔 끼워 새 문장 만들기','<ul><li>1~88번 문장이 분석 카드로 다 보이는 상태로 열려요.</li><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 처음엔 첫 번째 자리의 보기가 열려 있고, 다른 점선 카드를 누르면 그 자리의 보기가 나와요.</li><li>보기를 누르면 카드가 그 표현으로 바뀌고(노란 카드) 소리로 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li><b>🔍 문장 확인</b>을 누르면 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li>점선 카드는 문장의 대부분 조각(명사·조사·형용사·동사 끝말·접속 표현)에 있어서, 여러 곳을 함께 바꾸면 문장 구조가 꽤 달라져요. 보기 하나하나는 그 자리에 넣어도 말이 되도록 미리 검토해 둔 표현이에요.</li><li>여러 곳을 함께 바꿨거나 보기에 없는 표현을 쓰고 싶으면 <b><span class="ok-chk">✔</span> AI에게 확인받기</b>를 펼쳐 문장을 직접 고쳐 쓴 뒤 <b>Claude / ChatGPT / Gemini에게 묻기</b>를 누르세요. 요미가나를 붙여 짧게 핵심만 답해 달라는 검토 질문(판정·해석·고친 문장·비슷한 예문 3개)이 자동으로 만들어져 열리고, 동시에 복사돼요. 질문이 비어 있으면(Gemini는 항상) 붙여 넣기만 하면 돼요.</li></ul>'],
  ['형광펜 · 전체 선택','<ul><li><b>전체 선택</b> 스위치를 켜면 지금 보이는 카드(난이도·버튼·검색 기준)에 모두 형광펜이 칠해져요.</li><li>끌 때는 실수를 막기 위해 <b>두 번</b> 밀어야 해요.</li></ul>'],
  ['형광펜 카드 듣기 · 자동 읽기','<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 동시에 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>: 카드를 하나씩 펼쳐 읽고 닫은 뒤 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문 · 일 패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: <b>분석 카드를 하나씩</b> 읽고 → 전체 문장을 읽어요. 읽는 부분의 분석 카드가 <b>민트색 테두리로 살짝 커져요</b>(커지는 건 설정에서 끌 수 있어요). (설정하면 마지막에 📘 해설도 읽어요)</li><li>반복 횟수는 아래 학습 설정에서 정해요. 단어·예문 반복 횟수, 그리고 <b>문장 카드 한 장을 읽는 횟수</b>와 <b>해설도 읽기</b>가 있어요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>'],
  ['따라다니는 버튼 · 책갈피(Pin)','<ul><li>형광펜 카드 듣기를 켜면 오른쪽 아래에 반투명 버튼이 떠서 스크롤해도 따라다녀요. <b>큰 버튼</b> 시작·일시 정지·이어 읽기 / <b>◀ ▶</b> 이전·다음 / <b>■</b> 멈추기 / 위의 <b>숫자</b>를 누르면 지금 카드로 이동. 손가락으로 끌어 옮길 수 있고 위치는 저장돼요.</li><li>자동 읽기를 하면 읽는 카드에 <b>Pin</b>이 자동으로 꽂혀서, 앱을 완전히 껐다 켜도 그 카드부터 이어 읽어요. 카드 오른쪽 위 동그란 Pin을 눌러 직접 꽂거나 뺄 수도 있어요.</li><li>시작 순서: Pin 카드 → 펼쳐 둔 카드 → 처음부터. 끝까지 다 읽으면 Pin이 빠져요.</li></ul>'],
@@ -1283,7 +1285,8 @@ app.addEventListener('click',function(e){
     var ast=jmState(aw,ak),ta=app.querySelector('textarea[data-free="'+cssq(ak)+'"]'),mine=ta?ta.value.trim():plain(jmSentence(aw,ast));
     var pr=aiPrompt(aw,mine,jmChanges(aw,ast));ast.aiOpen=true;
     if(t.dataset.ai==='copy'){copyText(pr).then(function(){S.copied=ak;render();setTimeout(function(){if(S.copied===ak){S.copied=null;render();}},4000);});return;}
-    copyText(pr);var url=t.dataset.ai==='claude'?'https://claude.ai/new?q='+encodeURIComponent(pr):'https://chatgpt.com/?q='+encodeURIComponent(pr);
+    copyText(pr);var url=t.dataset.ai==='claude'?'https://claude.ai/new?q='+encodeURIComponent(pr):t.dataset.ai==='gemini'?'https://gemini.google.com/app':'https://chatgpt.com/?q='+encodeURIComponent(pr);
+    if(t.dataset.ai==='gemini'){S.copied=ak;render();setTimeout(function(){if(S.copied===ak){S.copied=null;render();}},6000);}
     try{window.open(url,'_blank','noopener');}catch(e){location.href=url;}return;}
   if(t.dataset.pk!=null||t.dataset.jsact!=null||t.dataset.jmslot!=null||t.dataset.jmpick!=null||t.dataset.jmact!=null||t.dataset.sentspeak!=null||t.dataset.chipspeak!=null){
     var kk=t.dataset.k,ww=words().filter(function(x){return key(S.lang,x)===kk;})[0];if(!ww)return;
