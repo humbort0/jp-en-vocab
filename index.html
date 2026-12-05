@@ -250,6 +250,8 @@ ul.ex-list{list-style:none;margin:2px 0 4px;padding:0;display:flex;flex-directio
 .ex-form textarea[data-exdraft]{min-height:64px}
 .ex-form textarea[data-exko]{min-height:42px}
 .ex-lb{font-size:.76rem;color:var(--ink-soft);font-weight:700;margin-top:2px}
+.code-ok{color:#178a62;font-size:.8rem;margin-left:4px}
+.code-old{color:#d9467a;font-size:.8rem;margin-left:4px}
 .sync-list{margin:2px 0 8px;padding-left:4px;list-style:none;display:flex;flex-direction:column;gap:3px;font-size:.92rem}
 .steps{margin:4px 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.6;font-size:.92rem}
 pre.gas{white-space:pre-wrap;word-break:break-all;font-size:.72rem;background:#f6f6fa;border-radius:10px;padding:10px;max-height:260px;overflow:auto}
@@ -782,7 +784,7 @@ function exPush(){exPushDel();if(!settings.exUrl)return;
     fetch(settings.exUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'add',id:it.id,n:it.n,tab:it.tab,sent:it.sent,text:it.text,ko:it.ko||''})})
       .then(function(){it.synced=true;delete it.sending;save('vq.ex',exData);softRender();},function(){delete it.sending;});});}
 function exPull(show){if(!settings.exUrl){if(show){S.exStatus={ok:false,text:'먼저 웹 앱 주소를 넣어 주세요.'};render();}return;}
-  if(show){S.exStatus={ok:true,text:'시트에서 예문을 불러오는 중…'};render();}
+  if(S.syncBusy)return;S.syncBusy=true;if(show||S.view==='settings')softRender();
   fetch(settings.exUrl).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.rows)throw new Error('bad');
     var have={};exData.items.forEach(function(x){have[x.id]=x;});
@@ -791,10 +793,11 @@ function exPull(show){if(!settings.exUrl){if(show){S.exStatus={ok:false,text:'�
       var it={id:id,n:+r.n,tab:r.tab,sent:r.sent,text:r.text,ko:r.ko||'',time:r.time,synced:true};exData.items.push(it);have[id]=it;});
     save('vq.ex',exData);syncLastPull=Date.now();
     var ch=false;if(syncReady()){if(d.sync){if(!(auto.on&&!auto.paused))ch=syncApply(d.sync);saveRaw('vq.synclast',Date.now());}}
-    S.exStatus=d.sync||!settings.syncOn?{ok:true,text:'동기화했어요. 내 예문 '+d.rows.length+'개'+(ch?' · 다른 기기에서 바뀐 내용을 가져왔어요.':'')}:
-      {ok:false,text:'내 예문은 연결됐지만, 형광펜 동기화는 시트의 Apps Script 코드를 새 버전으로 바꿔야 돼요. (아래 “연결 코드 업데이트”)'};
-    if(show)render();else if(ch)softRender();else softRender();
-  }).catch(function(){S.exStatus={ok:false,text:'시트에 연결하지 못했어요. 인터넷 연결을 확인하거나, 아래 웹 앱 주소와 배포 설정(액세스: 모든 사용자)을 확인하세요.'};if(show)render();});}
+    S.syncBusy=false;S.codeOk=!!d.sync;
+    S.exStatus=d.sync||!settings.syncOn?{ok:true,text:'✓ 동기화 완료 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+(ch?' · 다른 기기에서 바뀐 내용을 가져왔어요':' · 모든 기기가 같아요')}:
+      {ok:false,text:'내 예문은 연결됐지만 형광펜 동기화는 아직이에요. 아래 “연결 코드 업데이트”를 해 주세요.'};
+    if(show)render();else softRender();
+  }).catch(function(){S.syncBusy=false;S.exStatus={ok:false,text:'시트에 연결하지 못했어요. 인터넷 연결을 확인하거나, 아래 웹 앱 주소와 배포 설정(액세스: 모든 사용자)을 확인하세요.'};if(show)render();});}
 function softRender(){var a=document.activeElement;if(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'))return;if(auto.on&&!auto.paused)return;if(S.view==='list'||S.view==='settings')render();}
 /* ---------- 기기 간 동기화: 형광펜 · 맞힌/다시 볼 카드 · Pin · 학습 설정 ---------- */
 var SYNC_NAMES=['marks','bm','progress','prefs'],SYNC_SKIP={sheets:1,exUrl:1,syncOn:1};
@@ -1099,10 +1102,10 @@ function viewSettings(){
     '<ul class="sync-list"><li>🟨 형광펜 칠한 카드</li><li>🟩 퀴즈에서 맞힌 카드(민트) · 다시 볼 카드</li><li>📌 Pin 책갈피</li><li>⚙️ 학습 설정(반복 횟수·해설 읽기·확대 등)</li><li>📝 일문섞 내 예문</li></ul>'+
     '<label class="check"><input id="in-sync" type="checkbox"'+(settings.syncOn?' checked':'')+'>기기 간 동기화 사용</label>'+
     '<p class="note">앱을 열 때와 다시 돌아올 때 시트에서 가져오고, 바꾸면 몇 초 안에 시트로 올려요. 두 기기에서 같은 걸 동시에 바꾸면 나중에 바꾼 쪽이 남아요.</p>'+
-    '<button type="button" class="cta block" data-act="exsync">지금 동기화</button>'+
+    '<button type="button" class="cta block" data-act="exsync"'+(S.syncBusy?' disabled':'')+'>'+(S.syncBusy?'동기화 중…':'지금 동기화')+'</button>'+
     (S.exStatus?'<div class="status '+(S.exStatus.ok?'fine':'err')+'" role="status">'+esc(S.exStatus.text)+'</div>':'')+
     (function(){var t=load('vq.synclast',0);return '<p class="note">마지막 동기화: '+(t?new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'아직 없음')+' · 내 예문 '+exData.items.length+'개'+(exData.items.filter(function(x){return !x.synced;}).length?' (올리는 중 '+exData.items.filter(function(x){return !x.synced;}).length+'개)':'')+'</p>';})()+
-    '<details class="more"><summary>연결 코드 업데이트 (관리용)</summary>'+
+    '<details class="more"'+(S.codeOk===false?' open':'')+'><summary>연결 코드 업데이트 (관리용) '+(S.codeOk?'<span class="code-ok">✓ 최신</span>':S.codeOk===false?'<span class="code-old">⚠️ 업데이트 필요</span>':'')+'</summary>'+
     '<p class="note">앱이 새 기능을 쓰려면 시트에 붙여 둔 Apps Script 코드를 가끔 바꿔야 해요. <b>웹 앱 주소는 그대로</b>라서 다른 기기에서는 할 일이 없어요.</p>'+
     '<ol class="steps"><li>위 시트를 열고 <b>확장 프로그램 → Apps Script</b>.</li>'+
     '<li>아래 <b>코드 복사</b>를 누르고, 편집기 내용을 모두 지운 뒤 붙여 넣고 저장(💾).</li>'+
@@ -1395,7 +1398,7 @@ function goView(v){if(S.view==='quiz'&&v==='grammar')return;pauseNow();
   S.view=S.view===v?'list':v;render();
   window.scrollTo(0,S.view==='list'?(S.listY||0):0);}
 document.getElementById('btn-grammar').addEventListener('click',function(){goView('grammar');});
-document.getElementById('btn-settings').addEventListener('click',function(){S.status=null;S.confirmReset=false;goView('settings');});
+document.getElementById('btn-settings').addEventListener('click',function(){S.status=null;S.confirmReset=false;goView('settings');if(S.view==='settings'){S.exStatus=null;exPull(false);}});
 /* 스위치: 손잡이가 미끄러지는 모습을 보여 준 뒤 실제 동작 */
 app.addEventListener('click',function(e){var t=e.target.closest('.tg');if(!t||t.disabled)return;
   if(t.dataset.anim){delete t.dataset.anim;return;}
