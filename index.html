@@ -883,7 +883,8 @@ function jmSentence(w,st){return tplOf(w).map(function(t){return t.t!=null?t.t:j
 var GAS_CODE="/** 언어 디딤 Vocab · 내 예문 + 기기 간 동기화 (시트 「일문 내 예문 모음」에 붙여 넣어 웹 앱으로 배포) */\nconst SHEET_NAME = '예문';\nconst SYNC_NAME = '동기화';\nconst HEAD = ['시간', '탭', '번호', '원래 문장', '예문', 'ID', '한국어'];\nconst SYNC_KEYS = ['marks', 'bm', 'progress', 'prefs'];\n\nfunction ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }\n\nfunction sheet_() {\n  let s = ss_().getSheetByName(SHEET_NAME) || ss_().getSheets()[0];\n  if (s.getLastRow() === 0) s.appendRow(HEAD);\n  else if (!s.getRange(1, 7).getValue()) s.getRange(1, 7).setValue('한국어');\n  return s;\n}\n\nfunction syncSheet_() {\n  let s = ss_().getSheetByName(SYNC_NAME);\n  if (!s) {\n    s = ss_().insertSheet(SYNC_NAME);\n    s.appendRow(['항목', '시각', '바뀐 때', '내용 (앱이 자동으로 저장 · 고치지 마세요)']);\n  }\n  return s;\n}\n\nfunction json_(o) {\n  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction readSync_() {\n  const v = syncSheet_().getDataRange().getValues();\n  const out = {};\n  for (let i = 1; i < v.length; i++) {\n    const r = v[i];\n    if (!r[0]) continue;\n    out[r[0]] = { t: Number(r[1]) || 0, data: r.slice(3).filter(String).map(c => String(c).slice(1)).join('') };\n  }\n  return out;\n}\n\nfunction writeSync_(key, t, data) {\n  const s = syncSheet_();\n  const v = s.getDataRange().getValues();\n  let row = 0;\n  for (let i = 1; i < v.length; i++) {\n    if (v[i][0] === key) { if (Number(v[i][1]) >= t) return; row = i + 1; break; }\n  }\n  if (!row) row = s.getLastRow() + 1;\n  const parts = [];\n  for (let i = 0; i < data.length; i += 40000) parts.push('|' + data.slice(i, i + 40000)); // 앞에 | 를 붙여 숫자·수식으로 바뀌지 않게\n  if (!parts.length) parts.push('|');\n  s.getRange(row, 1, 1, Math.max(s.getLastColumn(), 3 + parts.length)).clearContent();\n  s.getRange(row, 1, 1, 3 + parts.length).setValues([[key, t, new Date()].concat(parts)]);\n}\n\nfunction doGet() {\n  const s = sheet_();\n  const v = s.getDataRange().getDisplayValues();\n  const rows = [];\n  for (let i = 1; i < v.length; i++) {\n    const r = v[i];\n    if (!r[4]) continue;\n    if (!r[5]) { r[5] = 'ex-' + (Date.now() + i); s.getRange(i + 1, 6).setValue(r[5]); } // 시트에 직접 적은 줄에도 ID 붙이기\n    rows.push({ time: r[0], tab: r[1], n: Number(r[2]), sent: r[3], text: r[4], id: r[5], ko: r[6] || '' });\n  }\n  return json_({ ok: true, rows: rows, sync: readSync_() });\n}\n\nfunction doPost(e) {\n  const d = JSON.parse(e.postData.contents || '{}');\n  const lock = LockService.getScriptLock();\n  lock.waitLock(10000);\n  try {\n    if (d.action === 'add' && d.text) {\n      sheet_().appendRow([new Date(), d.tab || '일문섞', d.n || '', d.sent || '', d.text, d.id || '', d.ko || '']);\n    } else if (d.action === 'del' && d.id) {\n      const s = sheet_();\n      const ids = s.getRange(1, 6, s.getLastRow(), 1).getDisplayValues();\n      for (let i = ids.length - 1; i >= 1; i--) if (ids[i][0] === d.id) s.deleteRow(i + 1);\n    } else if (d.action === 'sync' && SYNC_KEYS.indexOf(d.key) >= 0 && typeof d.data === 'string') {\n      writeSync_(d.key, Number(d.t) || Date.now(), d.data);\n    }\n  } finally { lock.releaseLock(); }\n  return json_({ ok: true });\n}\n";
 /* ---------- 도움 메모: 노션처럼 붙여 넣으면 깔끔하게 정리 (일문짱·일문섞 같은 번호 문장끼리 함께 보임) ---------- */
 function memoUi(k){S.memoUi=S.memoUi||{};return S.memoUi[k]||(S.memoUi[k]={html:'',open:false,edit:null});}
-function memoPlain(t){return String(t).replace(/\*\*([^*\n]+?)\*\*/g,'$1').replace(/==(?:\{[a-z]\})?([^=\n]+?)==/g,'$1').replace(/\{\{(?:g:[a-z0-9]+\|)?([^{}\n]+?)\}\}/g,'$1').replace(/\+\+([^+\n]+?)\+\+/g,'$1');}
+function memoSayText(t){return memoPlain(t).replace(/==(\{[a-z]\})?|\*\*|\+\+|__|\{\{(g:[a-z0-9]+\|)?|\}\}|`/g,'').replace(/\s+/g,' ').trim();}
+function memoPlain(t){return String(t).replace(/\*\*([^*\n]+?)\*\*/g,'$1').replace(/==(?:\{[a-z]\})?([^=\n]+?)==/g,'$1').replace(/\{\{(?:g:[a-z0-9]+\|)?((?:(?!\}\}|\n).)+?)\}\}/g,'$1').replace(/\+\+([^+\n]+?)\+\+/g,'$1');}
 function memoLockRuby(h){return String(h).replace(/<ruby contenteditable="false">/g,'<ruby>').replace(/<rt>/g,'<rt contenteditable="false">');}
 function memoEdText(el){return htmlToMd(el.innerHTML).replace(/\u00a0/g,' ').trim();}
 function memoFor(n){return Object.keys(memos).map(function(id){var m=memos[id];return {id:id,n:m.n,tab:m.tab,text:m.text,t:m.t,u:m.u};})
@@ -920,9 +921,9 @@ function htmlToMd(html,opt){opt=opt||{};var d=document.createElement('div');d.in
     return kids(n,ctx);}
   return kids(d,{}).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();}
 function stripStars(t){return String(t).replace(/\*\*([^*\n]+?)\*\*/g,'$1').replace(/__([^_\n]+?)__/g,'$1').replace(/\*\*/g,'').replace(/^[ \t]*>[ \t]?/gm,'');}
-function mdInline(t){var auds=[];t=String(t).replace(/\{\{(?:g:([a-z0-9]+)\|)?([^{}\n]+?)\}\}/g,function(m,g,a){auds.push([g||'',a]);return '\u0001'+(auds.length-1)+'\u0001';});
+function mdInline(t){var auds=[];t=String(t).replace(/\{\{(?:g:([a-z0-9]+)\|)?((?:(?!\}\}|\n).)+?)\}\}/g,function(m,g,a){auds.push([g||'',a]);return '\u0001'+(auds.length-1)+'\u0001';});
   var out=mdInline0(t);return out.replace(/\u0001(\d+)\u0001/g,function(m,i){var a=auds[+i][1],g=auds[+i][0],ga=g?' data-g="'+g+'"':'';
-    return '<span class="aud" data-say="'+esc(a)+'"'+ga+'>'+mdInline0(a)+'<button type="button" class="aud-play" contenteditable="false" data-say="'+esc(a)+'"'+ga+' aria-label="듣기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button></span>';});}
+    var say=esc(memoSayText(a));return '<span class="aud" data-say="'+say+'"'+ga+'>'+mdInline0(a)+'<button type="button" class="aud-play" contenteditable="false" data-say="'+say+'"'+ga+' aria-label="듣기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button></span>';});}
 function mdInline0(t){var codes=[];t=esc(t).replace(/`([^`]+)`/g,function(m,c){codes.push(c);return '\u0000'+(codes.length-1)+'\u0000';});
   t=t.replace(/==(?:\{([a-z])\})?([^=\n]+?)==/g,function(m,c,x){return '<mark data-c="'+(c||'y')+'">'+x+'</mark>';}).replace(/\+\+([^+\n]+?)\+\+/g,'<u>$1</u>');
   t=t.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/__([^_]+)__/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<i>$2</i>');
@@ -1829,6 +1830,12 @@ function memoWrapSel(ed,r,open,close,kind){
   var span=document.createRange();span.setStartBefore(s1);span.setEndAfter(e1);
   ed.querySelectorAll(kind==='aud'?'.aud':'mark').forEach(function(x){if(span.intersectsNode(x)&&x.parentNode){x.querySelectorAll('.aud-play').forEach(function(q){q.remove();});
     var f=document.createDocumentFragment();while(x.firstChild)f.appendChild(x.firstChild);x.parentNode.replaceChild(f,x);}});
+  /* 다른 종류 표시가 반만 걸쳐 있으면(겹쳐서 깨지는 것 방지) 그것도 풀어요 */
+  ed.querySelectorAll(kind==='aud'?'mark':'.aud').forEach(function(x){if(!x.parentNode||!span.intersectsNode(x))return;
+    var xr=document.createRange();xr.selectNode(x);
+    var inside=span.compareBoundaryPoints(Range.START_TO_START,xr)<=0&&span.compareBoundaryPoints(Range.END_TO_END,xr)>=0,around=x.contains(s1)&&x.contains(e1);
+    if(inside||around)return;x.querySelectorAll('.aud-play').forEach(function(q){q.remove();});
+    var f=document.createDocumentFragment();while(x.firstChild)f.appendChild(x.firstChild);x.parentNode.replaceChild(f,x);});
   var md=htmlToMd(ed.innerHTML),i=md.indexOf(S1),j=md.indexOf(S2);
   if(i<0||j<0||j<i){md=md.replace(/[-]/g,'');ed.innerHTML=memoLockRuby(mdRender(md));return;}
   var seg=md.slice(i+1,j),lines=seg.split('\n');
@@ -1881,7 +1888,7 @@ app.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.clo
 app.addEventListener('mousedown',function(e){if(e.target.closest&&e.target.closest('[data-mfmt]'))e.preventDefault();},true);
 app.addEventListener('click',function(e){var bt=e.target.closest&&e.target.closest('[data-mfmt]');if(!bt)return;e.preventDefault();e.stopPropagation();
   var ed=bt.closest('.memo-write').querySelector('.memo-ed');if(ed)memoFmt(bt.dataset.mfmt,ed,bt.dataset.c);},true);
-function sayMemo(raw){var t=plain(String(raw||''));if(!t.trim())return;sentRepTk++;if(!auto.paused)autoHalt();
+function sayMemo(raw){var t=plain(memoSayText(String(raw||'')));if(!t.trim())return;sentRepTk++;if(!auto.paused)autoHalt();
   if(/[\u3040-\u30ff\u4e00-\u9fff]/.test(t))return speak(t,'ja',1);
   try{window.speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang=/[\uac00-\ud7af]/.test(t)?'ko-KR':'en-US';u.rate=.95;window.speechSynthesis.speak(u);}catch(e){}}
 app.addEventListener('click',function(e){var pb=e.target.closest&&e.target.closest('.aud-play');if(!pb)return;e.preventDefault();e.stopPropagation();
