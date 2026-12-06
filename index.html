@@ -330,6 +330,15 @@ ul.ex-list{list-style:none;margin:2px 0 4px;padding:0;display:flex;flex-directio
 .md table{border-collapse:collapse;font-size:.84rem;min-width:60%}
 .md th,.md td{border:1px solid #dfe3f0;padding:4px 8px;text-align:left;vertical-align:top}
 .md th{background:#f3f5fc;font-weight:800}
+.md .al-c{text-align:center}.md .al-r{text-align:right}
+.md th[data-al="c"],.md td[data-al="c"]{text-align:center}.md th[data-al="r"],.md td[data-al="r"]{text-align:right}
+.memo-ed th,.memo-ed td{min-width:3em;height:1.7em}
+.memo-tools .mt-tbl{display:none;flex-basis:100%;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 8px;border-radius:10px;background:#eef7f6}
+.memo-tools.in-tbl .mt-tbl{display:flex}
+.memo-tools .mt-del{color:#c0392b;border-color:#f0c9c4}
+.memo-tools .mt-al{display:inline-flex;gap:3px;align-items:center}
+.memo-tools .mt-al button{padding:4px 7px}
+.memo-tools .mt-al .mt-ico{margin:0}
 .md ruby rt{font-size:.55em;color:#8a90a8}
 .md ruby{ruby-align:center}
 .bul{display:inline-block;margin-right:6px;color:currentColor;opacity:.7;font-weight:900}
@@ -755,6 +764,7 @@ function render(){
   else if(S.view==='grammar')app.innerHTML=viewGrammar();
   else app.innerHTML=viewList();
   app.style.cssText='display:flex;flex-direction:column;gap:14px';
+  try{fitTables(app);}catch(e){}
   renderFab();
   wakeSync();
 }
@@ -959,18 +969,20 @@ function syncImportHash(){var h=location.hash||'';if(h.indexOf('#vsync=')!==0)re
   syncKeep();(o.ex||[]).forEach(function(x){if(x&&x.id&&!exData.items.some(function(y){return y.id===x.id;})){x.synced=false;delete x.sending;exData.items.push(x);cnt++;}});
   save('vq.ex',exData);setTimeout(function(){toast(cnt?'📥 미리보기에서 보낸 '+cnt+'개를 합쳐서 동기화하고 있어요':'미리보기에서 보낸 것 중 새로운 것이 없어요');},400);}
 function memoSayText(t){return memoPlain(t).replace(/==(\{[a-z]\})?|\*\*|\+\+|__|\{\{(g:[a-z0-9]+\|)?|\}\}|`|\^-?[1-3]\^|\^\^/g,'').replace(/\s+/g,' ').trim();}
-function memoPlain(t){return String(t).replace(/\*\*([^*\n]+?)\*\*/g,'$1').replace(/==(?:\{[a-z]\})?((?:(?!==)[^\n])+?)==/g,'$1').replace(/\{\{(?:g:[a-z0-9]+\|)?((?:(?!\}\}|\n).)+?)\}\}/g,'$1').replace(/\+\+([^+\n]+?)\+\+/g,'$1').replace(/\^-?[1-3]\^((?:(?!\^\^)[^\n])+?)\^\^/g,'$1');}
+function memoPlain(t){return String(t).replace(/\*\*([^*\n]+?)\*\*/g,'$1').replace(/==(?:\{[a-z]\})?((?:(?!==)[^\n])+?)==/g,'$1').replace(/\{\{(?:g:[a-z0-9]+\|)?((?:(?!\}\}|\n).)+?)\}\}/g,'$1').replace(/\+\+([^+\n]+?)\+\+/g,'$1').replace(/\^-?[1-3]\^((?:(?!\^\^)[^\n])+?)\^\^/g,'$1').replace(/\{:[cr]\}/g,'');}
 function memoLockRuby(h){return String(h).replace(/<ruby contenteditable="false">/g,'<ruby>').replace(/<rt>/g,'<rt contenteditable="false">');}
 function memoEdText(el){return htmlToMd(el.innerHTML).replace(/\u00a0/g,' ').trim();}
 function memoFor(n){return Object.keys(memos).map(function(id){var m=memos[id];return {id:id,n:m.n,tab:m.tab,text:m.text,t:m.t,u:m.u};})
   .filter(function(m){return +m.n===+n&&m.text;}).sort(function(a,b){return (a.t||0)-(b.t||0);});}
 function htmlToMd(html,opt){opt=opt||{};var d=document.createElement('div');d.innerHTML=html;
   function kids(el,ctx){var o='';el.childNodes.forEach(function(c){o+=node(c,ctx);});return o;}
+  function alOf(n){var m=/(?:^|\s)al-([cr])(?:\s|$)/.exec(n.className||'');if(m)return m[1];var ta=(n.style&&n.style.textAlign)||'';return ta==='center'?'c':ta==='right'?'r':'';}
+  function alPre(n){var a=opt.plain?'':alOf(n);return a?'{:'+a+'}':'';}
   function node(n,ctx){if(n.nodeType===3)return n.nodeValue.replace(/\s+/g,' ');if(n.nodeType!==1)return '';
     var t=n.tagName.toLowerCase(),inner;
     if(t==='script'||t==='style'||t==='button'||t==='svg')return '';
     var mh=/(?:^|\s)md-h([1-3])(?:\s|$)/.exec(n.className||'');
-    if(/^h[1-6]$/.test(t)||mh){var lv=mh?+mh[1]:Math.min(3,+t[1]);return '\n\n'+'###'.slice(0,lv)+' '+kids(n,ctx).trim()+'\n\n';}
+    if(/^h[1-6]$/.test(t)||mh){var lv=mh?+mh[1]:Math.min(3,+t[1]);return '\n\n'+'###'.slice(0,lv)+' '+alPre(n)+kids(n,ctx).trim()+'\n\n';}
     if(t==='br')return '\n';if(t==='hr')return '\n\n---\n\n';
     if(t==='strong'||t==='b'){inner=kids(n,ctx);return opt.plain||!inner.trim()?inner:'**'+inner+'**';}
     if(t==='u'){inner=kids(n,ctx);return opt.plain||!inner.trim()?inner:'++'+inner+'++';}
@@ -992,14 +1004,14 @@ function htmlToMd(html,opt){opt=opt||{};var d=document.createElement('div');d.in
     if(t==='rt'||t==='rp')return '';
     if(t==='ul'||t==='ol'){var dep=(ctx.dep||0),i=0,o='\n';n.childNodes.forEach(function(c){if(c.nodeType===1&&c.tagName==='LI'){i++;
         var lvm=/lv(\d)/.exec(c.className||''),ind=dep+(lvm?+lvm[1]:0),mk=c.getAttribute('data-n')?c.getAttribute('data-n')+' ':(t==='ol'?i+'. ':'- ');
-        o+='  '.repeat(ind)+mk+kids(c,{dep:dep+1}).replace(/\n{2,}/g,'\n').trim()+'\n';}});return o+(dep?'':'\n');}
+        o+='  '.repeat(ind)+mk+alPre(c)+kids(c,{dep:dep+1}).replace(/\n{2,}/g,'\n').trim()+'\n';}});return o+(dep?'':'\n');}
     if(t==='li')return '- '+kids(n,ctx).trim()+'\n';
     if(t==='blockquote')return '\n\n'+kids(n,ctx).trim()+'\n\n';
-    if(t==='table'){var rows=[];n.querySelectorAll('tr').forEach(function(tr){var cells=[];tr.querySelectorAll('th,td').forEach(function(td){cells.push(kids(td,ctx).replace(/\|/g,'/').replace(/\s+/g,' ').trim());});if(cells.length)rows.push(cells);});
+    if(t==='table'){var rows=[],tal=[];n.querySelectorAll('tr').forEach(function(tr){var cells=[];tr.querySelectorAll('th,td').forEach(function(td,ci){if(!rows.length)tal[ci]=td.getAttribute('data-al')||'';cells.push(kids(td,ctx).replace(/\|/g,'/').replace(/\s+/g,' ').trim());});if(cells.length)rows.push(cells);});
       if(!rows.length)return '';var w=Math.max.apply(null,rows.map(function(r){return r.length;}));
       var line=function(r){while(r.length<w)r.push('');return '| '+r.join(' | ')+' |';};
-      return '\n\n'+[line(rows[0]),'| '+Array(w).fill('---').join(' | ')+' |'].concat(rows.slice(1).map(line)).join('\n')+'\n\n';}
-    if(t==='p'||t==='div'||t==='section'||t==='article'||t==='header'||t==='footer')return '\n\n'+kids(n,ctx).trim()+'\n\n';
+      return '\n\n'+[line(rows[0]),'| '+Array(w).fill('---').map(function(x,ci){return opt.plain?x:tal[ci]==='c'?':---:':tal[ci]==='r'?'---:':x;}).join(' | ')+' |'].concat(rows.slice(1).map(line)).join('\n')+'\n\n';}
+    if(t==='p'||t==='div'||t==='section'||t==='article'||t==='header'||t==='footer'){var ap=alPre(n),ib=kids(n,ctx).trim();if(ap)ib=ib.split('\n').map(function(x){return x.trim()&&!/^\s*\|/.test(x)?ap+x:x;}).join('\n');return '\n\n'+ib+'\n\n';}
     return kids(n,ctx);}
   var res=kids(d,{}).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();return opt.plain?res:fmtTidy(res);}
 function stripStars(t){return String(t).replace(/^[ \t]*(?:[-*•・]|\d+[.)])?[ \t]*[-–—][ \t]*$/gm,'').replace(/^[ \t]*(?:[-*•・]|\d+[.)])[ \t]*$/gm,'').replace(/\*\*([^*\n]+?)\*\*/g,'$1').replace(/__([^_\n]+?)__/g,'$1').replace(/\*\*/g,'').replace(/^[ \t]*>[ \t]?/gm,'');}
@@ -1019,26 +1031,29 @@ function mdInline0(t){t=rubyFix(fmtTidy(t));var codes=[];t=esc(t).replace(/`([^`
   t=t.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/__([^_]+)__/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<i>$2</i>');
   t=t.replace(RUBY,function(m,k,r){return '<ruby>'+k+'<rt>'+r+'</rt></ruby>';});
   return t.replace(/\u0000(\d+)\u0000/g,function(m,i){return '<code>'+codes[+i]+'</code>';});}
+function mdAl(l){var m=/^[\uE000-\uE003]*\{:([cr])\}/.exec(l);return m?m[1]:'';}
+function mdAlStrip(l){return String(l).replace(/^([\uE000-\uE003]*)\{:[cr]\}/,'$1');}
 function mdRender(src){var L=String(src||'').replace(/\r/g,'').split('\n'),o=[],i=0;
   while(i<L.length){var l=L[i],m;
     if(/^```/.test(l)){var buf=[];i++;while(i<L.length&&!/^```/.test(L[i])){buf.push(L[i]);i++;}i++;o.push('<pre>'+esc(buf.join('\n'))+'</pre>');continue;}
     if(!l.trim()||/^[-–—]$/.test(l.trim())){i++;continue;}
-    if((m=/^(#{1,6})\s+(.*)$/.exec(l))){var h=Math.min(3,m[1].length);o.push('<div class="md-h'+h+'">'+mdInline(m[2])+'</div>');i++;continue;}
+    if((m=/^(#{1,6})\s+(.*)$/.exec(l))){var h=Math.min(3,m[1].length),ha=mdAl(m[2]);o.push('<div class="md-h'+h+(ha?' al-'+ha:'')+'">'+mdInline(mdAlStrip(m[2]))+'</div>');i++;continue;}
     if(/^\s*(---+|\*\*\*+|___+)\s*$/.test(l)){o.push('<hr>');i++;continue;}
     if(/^\s*\|/.test(l)){var rows=[];while(i<L.length&&/^\s*\|/.test(L[i])){rows.push(L[i]);i++;}
       var cells=function(r){return r.trim().replace(/^\||\|$/g,'').split('|').map(function(c){return c.trim();});};
-      var body=rows.filter(function(r){return !/^[\s|:\-]+$/.test(r);});
+      var isSep=function(r){return /^[\s|:\-]+$/.test(r)&&/-/.test(r);},sepR=rows.filter(isSep)[0],tal=sepR?cells(sepR).map(function(c){return /^:-+:$/.test(c)?'c':/-+:$/.test(c)?'r':'';}):[];
+      var body=rows.filter(function(r){return !isSep(r);}),ta=function(ci){return tal[ci]?' data-al="'+tal[ci]+'"':'';};
       var head=cells(body[0]||rows[0]);
-      o.push('<div class="md-tw"><table><thead><tr>'+head.map(function(c){return '<th>'+mdInline(c)+'</th>';}).join('')+'</tr></thead><tbody>'+
-        body.slice(1).map(function(r){return '<tr>'+cells(r).map(function(c){return '<td>'+mdInline(c)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>');continue;}
+      o.push('<div class="md-tw"><table><thead><tr>'+head.map(function(c,ci){return '<th'+ta(ci)+'>'+mdInline(c)+'</th>';}).join('')+'</tr></thead><tbody>'+
+        body.slice(1).map(function(r){return '<tr>'+cells(r).map(function(c,ci){return '<td'+ta(ci)+'>'+mdInline(c)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>');continue;}
     if(/^>\s?/.test(l)){var q=[];while(i<L.length&&/^>\s?/.test(L[i])){q.push(L[i].replace(/^>\s?/,''));i++;}o.push('<blockquote>'+q.map(mdInline).join('<br>')+'</blockquote>');continue;}
     if(/^\s*([-*•・]|\d+[.)])\s+/.test(l)){var items=[];while(i<L.length&&/^\s*([-*•・]|\d+[.)])\s+/.test(L[i])){var mm=/^(\s*)([-*•・]|\d+[.)])\s+(.*)$/.exec(L[i]);
         if(/^[-–—]?$/.test(mm[3].trim())){i++;continue;}
-        items.push('<li class="lv'+Math.min(3,Math.floor(mm[1].replace(/\t/g,'  ').length/2))+(/\d/.test(mm[2])?' num" data-n="'+esc(mm[2]):'')+'">'+mdInline(mm[3])+'</li>');i++;}
+        var la=mdAl(mm[3]);items.push('<li class="lv'+Math.min(3,Math.floor(mm[1].replace(/\t/g,'  ').length/2))+(la?' al-'+la:'')+(/\d/.test(mm[2])?' num" data-n="'+esc(mm[2]):'')+'">'+mdInline(mdAlStrip(mm[3]))+'</li>');i++;}
       o.push('<ul class="md-ul">'+items.join('')+'</ul>');continue;}
-    var para=[];while(i<L.length&&L[i].trim()&&!/^(#{1,6}\s|```|>|\s*\||\s*([-*•・]|\d+[.)])\s+|\s*(---+|\*\*\*+)\s*$)/.test(L[i])){para.push(mdInline(L[i]));i++;}
-    if(!para.length){para.push(mdInline(L[i]));i++;}
-    o.push('<p>'+para.join('<br>')+'</p>');}
+    var al0=mdAl(L[i]),para=[];while(i<L.length&&L[i].trim()&&!/^(#{1,6}\s|```|>|\s*\||\s*([-*•・]|\d+[.)])\s+|\s*(---+|\*\*\*+)\s*$)/.test(L[i])&&mdAl(L[i])===al0){para.push(mdInline(mdAlStrip(L[i])));i++;}
+    if(!para.length){para.push(mdInline(mdAlStrip(L[i])));i++;}
+    o.push('<p'+(al0?' class="al-'+al0+'"':'')+'>'+para.join('<br>')+'</p>');}
   return audGroupBtns(o.join(''));}
 function audGroupBtns(h){var cnt={},seen={},re=/<button type="button" class="aud-play"[^>]*?data-g="([a-z0-9]+)"[^>]*>[\s\S]*?<\/button>/g;
   h.replace(re,function(m,g){cnt[g]=(cnt[g]||0)+1;return m;});
@@ -1064,7 +1079,19 @@ function memoBox(w,k){var L=memoFor(w.n),ui=memoUi(k);
       '<button type="button" data-mfmt="bold" title="굵게"><b>B</b> 굵게</button>'+
       '<button type="button" data-mfmt="under" title="밑줄"><u>U</u> 밑줄</button>'+
       '<button type="button" class="fsb" data-mfmt="big" title="고른 글자 크게 (누를수록 더 커져요)">가<sup>+</sup> 크게</button>'+
-      '<button type="button" class="fsb" data-mfmt="small" title="고른 글자 작게 (누를수록 더 작아져요)">가<sup>−</sup> 작게</button></div>'+
+      '<button type="button" class="fsb" data-mfmt="small" title="고른 글자 작게 (누를수록 더 작아져요)">가<sup>−</sup> 작게</button>'+
+      '<span class="mt-al"><span class="mt-lb">정렬</span>'+'<button type="button" data-mfmt="al" data-c="l" title="왼쪽 정렬"><svg class="mt-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button>'+'<button type="button" data-mfmt="al" data-c="c" title="가운데 정렬"><svg class="mt-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button>'+'<button type="button" data-mfmt="al" data-c="r" title="오른쪽 정렬"><svg class="mt-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button>'+'</span>'+
+      '<button type="button" data-mfmt="head" title="커서가 있는 줄을 제목으로 (다시 누르면 보통 글)"><b>H</b> 제목</button>'+
+      '<button type="button" data-mfmt="table" title="표 넣기 (3칸 × 3줄)">▦ 표</button>'+
+      '<button type="button" data-mfmt="hr" title="구분선 넣기">― 구분선</button>'+
+      '<button type="button" data-mfmt="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>'+
+      '<button type="button" data-mfmt="redo" title="다시 하기 (Ctrl+Y)">↷ 다시</button>'+
+      '<span class="mt-tbl"><span class="mt-lb">▦ 표 고치기</span>'+
+      '<button type="button" data-mfmt="trow+" title="지금 줄 아래에 가로줄 하나 더">＋ 가로줄</button>'+
+      '<button type="button" data-mfmt="tcol+" title="지금 칸 오른쪽에 세로줄 하나 더">＋ 세로줄</button>'+
+      '<button type="button" data-mfmt="trow-" title="지금 가로줄 지우기">－ 가로줄</button>'+
+      '<button type="button" data-mfmt="tcol-" title="지금 세로줄 지우기">－ 세로줄</button>'+
+      '<button type="button" class="mt-del" data-mfmt="tdel" title="표 통째로 지우기">🗑 표 삭제</button></span></div>'+
     '<div class="memo-ed md" contenteditable="true" spellcheck="false" data-memodraft="'+esc(k)+'" data-ph="AI 답변이나 정리한 내용을 그대로 붙여 넣으세요. 제목·목록·표가 깔끔하게 정리되고, 요미가나는 한자 위에 붙어요.">'+memoLockRuby(ui.html||'')+'</div>'+
     '<div class="act-row"><button type="button" class="cta" data-memosave="'+esc(k)+'">'+(ui.edit?'고친 내용 저장':'메모 저장')+'</button>'+
     (ui.edit||ui.html?'<button type="button" data-memocancel="'+esc(k)+'">'+(ui.edit?'고치기 취소':'지우기')+'</button>':'')+'</div></details></div>';}
@@ -1413,8 +1440,8 @@ function viewResult(){
 }
 
 /* ---------- 설정·시트 ---------- */
-var MANUAL=[["① 처음 시작하기", "<ul><li>휴대폰 크롬에서 <b>humbort0.github.io/jp-en-vocab</b>를 열고 메뉴의 <b>홈 화면에 추가(앱 설치)</b>를 누르면 앱처럼 쓸 수 있어요.</li><li>맨 위 탭: <b>일단어</b>(일본어 단어) · <b>일패턴</b>(일본어 패턴) · <b>일문짱</b>(문장 맞추기) · <b>일문섞</b>(문장 바꿔 만들기) · <b>영어</b>. 일단어·영어는 그 아래에서 초급·중급·고급(영어는 숙어까지)을 고릅니다.</li><li>새 기능이 안 보이면 앱을 <b>완전히 닫았다가</b> 다시 여세요.</li></ul>"], ["② 카드 보기 · 형광펜", "<ul><li>카드를 <b>한 번 누르면 노란 형광펜</b>, 다시 누르면 지워져요.</li><li>오른쪽 <b>⌄</b>를 누르면 펼쳐져요. 일본어·예문·단어는 누르면 소리로 읽어 줘요.</li><li>카드 색: <b>노랑</b> 형광펜 · <b>민트</b> 퀴즈에서 맞힌 카드 · <b>크림</b> 다시 볼 카드.</li><li>오른쪽 위 작은 숫자는 목록에서 몇 번째인지예요.</li><li>위의 <b>품사·테마·장면 버튼</b>을 여러 개 함께 눌러 원하는 것만 볼 수 있어요. 0개인 버튼은 흐리게 보여요.</li><li><b>전체 선택</b> 스위치를 켜면 지금 보이는 카드에 모두 형광펜이 칠해져요. 끌 때는 실수를 막으려고 두 번 밀어야 해요.</li></ul>"], ["③ 형광펜 카드 듣기 · 자동 읽기", "<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>는 카드를 하나씩 펼쳐 읽고 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문<br>· 일패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: 분석 카드 하나씩 → 전체 문장 (읽는 카드가 민트 테두리로 표시돼요)</li><li>따라다니는 재생 버튼 아래 <b>속도 슬라이드</b>로 읽는 속도(0.5배~1.5배)를 바꿀 수 있어요. 읽는 중에 바꾸고 손을 떼면 지금 카드를 새 속도로 처음부터 바로 다시 읽어요. 모든 탭에 같은 속도가 쓰여요.</li><li>반복 횟수, <b>📘 해설도 읽기</b>, 읽는 카드 확대는 아래 <b>학습 설정</b>에서 정해요.</li><li>자동 읽기가 아닐 때 일문짱·일문섞 카드의 <b>▶ 문장 듣기</b> 버튼은 <b>▶ 문장 듣기 버튼 반복 횟수</b>(1~5회)만큼 반복해서 읽어요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>"], ["④ 따라다니는 버튼 · Pin 책갈피", "<ul><li>형광펜 카드 듣기를 켜면 오른쪽 아래에 반투명 버튼이 따라다녀요. <b>큰 버튼</b> 시작·일시 정지·이어 읽기 · <b>◀ ▶</b> 이전·다음 · <b>■</b> 멈추기 · 위의 <b>숫자</b>를 누르면 지금 카드로 이동. 끌어서 옮길 수 있어요.</li><li>자동 읽기를 하면 읽는 카드에 <b>Pin</b>이 꽂혀서, 앱을 껐다 켜도(다른 기기에서도) 그 카드부터 이어 읽어요. 카드 오른쪽 위 동그란 Pin을 눌러 직접 꽂거나 뺄 수도 있어요.</li><li>시작 순서: Pin 카드 → 펼쳐 둔 카드 → 처음부터. 끝까지 읽으면 Pin이 빠져요.</li></ul>"], ["⑤ 퀴즈", "<ul><li><b>퀴즈 시작</b>을 누르면 지금 목록에서 뜻 맞히기 문제가 나와요(일문섞 제외). 문제 수는 학습 설정에서 정해요.</li><li>틀리면 2번까지 다시 도전할 수 있고, 읽기 → 예문 → 보기 줄이기 순서로 힌트가 나와요.</li><li>맞힌 카드는 민트, 끝내 틀린 카드는 크림색이 돼요.</li></ul>"], ["⑥ 일문짱 — 문장 완성하기", "<ul><li>펼치면 문장이 <b>분석 카드</b>로 쪼개지는데, 일본어는 가려지고 한국어 뜻만 보여요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 채우세요. 맞히면 읽어 주고 변화 설명(예: 気楽だ → 気楽に)이 나와요.</li><li><b>▶ 문장 듣기</b>를 누르면 버튼이 <b>■ 정지</b>로 바뀌고, 한 번 더 누르면 멈춰요.</li><li><b>▶ 문장 듣기</b> 옆 <b>속도 슬라이드</b>로 읽는 속도(0.5배~1.5배)를 바꿀 수 있어요. 분석 카드를 한 장씩 읽을 때와 자동 읽기에도 같은 속도가 쓰이고, 다른 기기와 동기화돼요. 따라다니는 재생 버튼 아래에도 같은 속도 슬라이드가 있어요.</li><li>카드의 <b>▶ 문장 듣기</b>는 학습 설정의 <b>▶ 문장 듣기 버튼 반복 횟수</b>(1~5회)만큼 되풀이해 읽어요. 다른 소리를 누르면 멈춰요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>이 보여요. <b>다시 풀기</b> · <b>정답 보기</b>도 있어요.</li><li>채운 분석 카드는 <b>한 번 누르면 읽어 주고</b>, <b>두 번 빠르게 누르면 그 일본어가 복사</b>돼요(아래에 “복사했어요”가 잠깐 떠요). 이때 <b>요미가나 · 뜻 · 변형 설명 한 줄 · 전체 문장</b>과 함께 <b>“왜 이런 모양이 되었는지(기본형 · 무엇을 빼고 무엇을 붙였는지 · 느낌) 초등학교 5학년도 알 수 있게 차분히 설명하고, 예문 3개를 만들어 줘. 한자 옆에는 꼭 요미가나를 괄호로. 마지막에 한자가 왜 그렇게 읽히는지 우리 한자음과 비교한 어원 설명도”</b>라는 요청이 자동으로 붙어서, AI(Claude·ChatGPT·Gemini)에 그대로 붙여 넣으면 돼요. 학습 설정에서 끄거나 일본어만 복사하게 바꿀 수 있어요.</li><li>초록 카드는 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li><li>문장을 완성하면 <b>일섞 이동</b> 버튼이 나와서, 같은 문장을 일문섞에서 바로 바꿔 볼 수 있어요.</li><li>일문짱 퀴즈는 한국어 문장을 보고, 조사·끝말이 살짝 다른 일본어 문장 4개 중 정답을 고르는 방식이에요.</li></ul>"], ["⑦ 일문섞 — 바꿔 끼워 새 문장 만들기", "<ul><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 누르면 그 자리의 보기가 나오고, 보기를 누르면 카드가 바뀌며(노란 카드) 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li>바꿔 끼운 표현은 앱을 껐다 켜도 그대로 남고, 동기화로 다른 기기에도 똑같이 보여요. <b>처음으로</b>를 누르면 원래 문장으로 돌아가요.</li><li>분석 카드를 <b>한 번 누르면 읽어 주고</b>(점선 카드는 보기도 열려요), <b>두 번 빠르게 누르면 일본어가 복사</b>돼요. 아래 <b>보기</b>를 두 번 빠르게 눌러도 그 표현으로 바꿔 끼우면서 복사돼요. 바꿔 끼운 카드는 바뀐 말과 함께 원래 어떤 말을 바꿨는지, 지금 만든 문장, AI 분석 요청이 같이 복사돼요. 학습 설정의 <b>분석 카드를 두 번 빠르게 누르면 일본어 복사</b>로 켜고 끌 수 있어요.</li><li><b>일문 이동</b>을 누르면 같은 문장의 일문짱 카드(조각 맞추기)로 바로 가요.</li><li><b>🔍 문장 확인</b>: 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li><b><span class=\"ok-chk\">✔</span> AI에게 확인받기</b>를 펼치면 문장을 직접 고쳐 쓰고 <b>Claude / ChatGPT / Gemini</b>에게 물어볼 수 있어요. 판정·해석·고친 문장(무엇을 빼고 붙였는지 차근차근)·예문 3개를 묻는 질문이 자동으로 만들어지고 복사돼요. 설명은 초등학교 5학년도 알 수 있게, 모든 한자에 요미가나를 붙여 달라고 부탁해요. (Gemini는 붙여 넣기만 하면 돼요.)</li></ul>"], ["⑧ 내 예문 · 도움 메모", "<ul><li>일문섞 카드를 펼치면 <b>📝 내 예문</b>이 있어요. <b>✏️ 예문 쓰기</b>를 눌러 펼친 뒤 <b>일본어</b>와 <b>한국어 뜻</b>을 적고 <b>예문 저장</b>.</li><li>저장한 예문은 일본어 밑에 뜻이 보이는 카드로 계속 쌓여요. <b>▶</b> 듣기 · <b>삭제</b>(한 번 더 <b>삭제할게요</b>를 눌러야 지워져요).</li><li>요미가나는 漢字(かんじ)처럼 괄호로 적으면 위에 표시돼요.</li><li>예문은 구글 시트 「일문 내 예문 모음」에 저장되고 시트에서도 지워져요.</li><li><b>🗒️ 도움 메모</b>: 일문섞은 내 예문 아래, 일문짱은 풀기 전에는 <b>정답 보기</b> 아래, 문장을 완성하면 해설 아래에 있어요. <b>✏️ 메모 쓰기</b>를 펼쳐 AI 답변이나 정리한 내용을 <b>그대로 붙여 넣고 메모 저장</b>을 누르면, 노션처럼 제목·목록·표가 깔끔하게 정리되고 요미가나는 한자 위에 붙어 보여요. (** 나 > 같은 기호는 빠져요) 쓰는 칸 위의 <b>형광펜(노랑·분홍·연두·하늘·주황) · 오디오 형광펜 · ⭐ 별표 · 굵게 · 밑줄 · 가⁺ 크게 · 가⁻ 작게</b> 버튼으로 꾸밀 수 있어요. <b>크게·작게</b>는 글자를 끌어서 고른 뒤 누르고, 누를수록 한 단계씩 더 커지거나 작아져요(작게 2단계 ~ 크게 3단계). 커진 글자를 다시 골라 반대 버튼을 누르면 원래 크기로 돌아가요. <b>오디오 형광펜</b>을 칠하면 민트색 밑줄과 <b>▶</b> 버튼이 생겨서, 누르면 그 부분을 소리로 읽어 줘요(일본어·한국어·영어). 붙여 넣을 때는 <b>。 ！ ？로 끝나는 일본어 문장</b>에 오디오 형광펜이 <b>자동으로</b> 칠해져요(이어진 문장은 ▶ 하나로 함께 읽어요. 학습 설정에서 끌 수 있어요). 여러 문장이나 여러 줄을 한 번에 칠하면 마지막에 ▶ 하나가 생기고, 누르면 칠한 곳 전체를 이어서 읽어 줘요. <b>• 목록</b>은 커서가 있는 줄(또는 고른 여러 줄) 앞의 점을 넣거나 빼요. 붙여 넣을 때 내용 없이 점이나 '-'만 있는 줄은 자동으로 빠져요. <b>지우개</b>는 고른 곳(또는 커서가 있는 곳)의 형광펜과 오디오 형광펜을 지워요. 글자를 끌어서 고른 뒤 누르고, 같은 버튼을 다시 누르면 풀려요. 별표는 커서가 있는 줄 앞에 달리고, 다시 누르면 빠져요.</li><li>메모는 계속 쌓이고, 같은 번호 문장이면 일문짱·일문섞 어디서든 함께 보여요. <b>복사 · 수정 · 삭제</b>(한 번 더 <b>삭제할게요</b>)를 할 수 있어요. 다른 기기에도 동기화돼요.</li></ul>"], ["⑨ 기기 간 동기화", "<ul><li>휴대폰·컴퓨터 어디서 열어도 <b>형광펜 카드 · 맞힌/다시 볼 카드 · Pin · 일문섞에서 바꿔 끼운 표현 · 도움 메모 · 학습 설정 · 내 예문</b>이 같아져요. 다른 기기에서 따로 설정할 것은 없어요.</li><li><b>1. 평소에는 어느 기기에서 하든 서로 맞춰요.</b> 앱을 열 때·돌아올 때·설정 화면을 열 때 가져오고, 바꾸면 몇 초 안에 올려요. 카드·메모를 하나씩 비교해서 합치기 때문에 휴대폰과 컴퓨터에서 칠한 것이 모두 남고, 지운 것은 양쪽에서 지워져요. 같은 것을 양쪽에서 바꾸면 나중에 바꾼 쪽이 남아요. 다른 기기 화면은 실시간이 아니라 그 앱으로 돌아올 때 맞춰지고, 인터넷이 끊겼을 때 바꾼 것은 연결되면 올라가요. 바로 맞추고 싶으면 <b>연결·설정 → 지금 동기화</b>.</li><li><b>주의: Claude 대화창 옆에 열리는 미리보기 화면</b>은 구글 시트에 연결할 수 없어서 동기화가 되지 않아요. 공부와 메모는 설치한 앱(humbort0.github.io/jp-en-vocab)에서 하세요. 미리보기에서 바꾼 것(도움 메모·형광펜 등)은 위쪽 안내나 연결·설정의 <b>설치한 앱으로 보내서 동기화</b>를 한 번 누르면, 설치한 앱이 열리면서 자동으로 합쳐지고 동기화돼요.</li><li><b>2. 기준 기기로 정하는 순간에만 한 번 덮어써요.</b> 주로 쓰는 기기에서 <b>이 기기를 기준 기기로</b>를 체크하면 그 기기 내용이 다른 모든 기기(새로 설치한 곳 포함)에 그대로 덮어써지고, 다른 기기에만 있던 것은 사라져요. 그 다음부터는 1번처럼 어느 기기에서 바꾸든 서로 맞춰요. 다시 엉키면 기준 기기에서 <b>이 기기 내용으로 모든 기기 다시 맞추기</b>. 기기 이름을 적어 두면 다른 기기에서 어느 기기가 기준인지 보여요.</li></ul>"], ["⑩ 탭을 오갈 때 · 앱을 닫을 때", "<ul><li>탭을 오가도 각 탭의 형광펜 모음, 버튼 선택, 펼친 카드, 일시 정지 위치가 그대로 남아요. 읽는 중에 다른 탭으로 가면 자동으로 일시 정지돼요.</li><li>앱을 완전히 닫으면 화면 상태는 처음으로 돌아가지만, 형광펜·Pin·학습 기록·예문은 계속 남아요.</li></ul>"], ["⑪ 구글 시트 고치기", "<ul><li>단어·패턴·문장은 모두 구글 시트에서 불러와요. 아래 <b>시트 열기 ↗</b>로 고친 뒤 <b>시트에서 불러오기</b>를 누르면 반영돼요.</li><li>칸 적는 법은 <b>시트 양식 보기</b>에 있어요. 요미가나는 한자 바로 뒤 괄호에 적고, 칸 맨 앞에 작은따옴표(')는 쓰지 마세요(「」나 ‘’를 쓰세요).</li></ul>"], ["⑫ 이럴 땐 이렇게", "<ul><li><b>새 기능이 안 보여요</b> → 앱을 완전히 닫았다 다시 열기(인터넷 창이면 새로고침 두 번). 이 설명서 오른쪽 위 <b>앱 버전</b> 숫자로 최신인지 확인할 수 있어요.</li><li><b>다른 기기와 형광펜이 달라요</b> → 두 기기 모두 <b>지금 동기화</b>. “Apps Script 코드를 새 버전으로” 안내가 나오면 <b>연결 코드 업데이트</b> 순서대로 한 번만 하면 돼요.</li><li><b>소리가 안 나요</b> → 휴대폰 무음·미디어 음량을 확인하고, 일본어 음성이 설치돼 있는지 확인하세요.</li><li><b>시트를 고쳤는데 그대로예요</b> → <b>시트에서 불러오기</b>를 누르세요.</li></ul>"]];
-var APP_VER='96';
+var MANUAL=[["① 처음 시작하기", "<ul><li>휴대폰 크롬에서 <b>humbort0.github.io/jp-en-vocab</b>를 열고 메뉴의 <b>홈 화면에 추가(앱 설치)</b>를 누르면 앱처럼 쓸 수 있어요.</li><li>맨 위 탭: <b>일단어</b>(일본어 단어) · <b>일패턴</b>(일본어 패턴) · <b>일문짱</b>(문장 맞추기) · <b>일문섞</b>(문장 바꿔 만들기) · <b>영어</b>. 일단어·영어는 그 아래에서 초급·중급·고급(영어는 숙어까지)을 고릅니다.</li><li>새 기능이 안 보이면 앱을 <b>완전히 닫았다가</b> 다시 여세요.</li></ul>"], ["② 카드 보기 · 형광펜", "<ul><li>카드를 <b>한 번 누르면 노란 형광펜</b>, 다시 누르면 지워져요.</li><li>오른쪽 <b>⌄</b>를 누르면 펼쳐져요. 일본어·예문·단어는 누르면 소리로 읽어 줘요.</li><li>카드 색: <b>노랑</b> 형광펜 · <b>민트</b> 퀴즈에서 맞힌 카드 · <b>크림</b> 다시 볼 카드.</li><li>오른쪽 위 작은 숫자는 목록에서 몇 번째인지예요.</li><li>위의 <b>품사·테마·장면 버튼</b>을 여러 개 함께 눌러 원하는 것만 볼 수 있어요. 0개인 버튼은 흐리게 보여요.</li><li><b>전체 선택</b> 스위치를 켜면 지금 보이는 카드에 모두 형광펜이 칠해져요. 끌 때는 실수를 막으려고 두 번 밀어야 해요.</li></ul>"], ["③ 형광펜 카드 듣기 · 자동 읽기", "<ul><li><b>형광펜 카드 듣기</b>를 켜면 지금 난이도(또는 탭)에서 칠한 카드만 모여요. 여기서는 카드를 여러 개 펼칠 수 있어요.</li><li><b>▶ 자동 읽기</b>는 카드를 하나씩 펼쳐 읽고 다음으로 넘어가요.<br>· 일단어·영어: 단어 → 예문<br>· 일패턴: 패턴 → 예문 1 → 예문 2<br>· 일문짱·일문섞: 분석 카드 하나씩 → 전체 문장 (읽는 카드가 민트 테두리로 표시돼요)</li><li>따라다니는 재생 버튼 아래 <b>속도 슬라이드</b>로 읽는 속도(0.5배~1.5배)를 바꿀 수 있어요. 읽는 중에 바꾸고 손을 떼면 지금 카드를 새 속도로 처음부터 바로 다시 읽어요. 모든 탭에 같은 속도가 쓰여요.</li><li>반복 횟수, <b>📘 해설도 읽기</b>, 읽는 카드 확대는 아래 <b>학습 설정</b>에서 정해요.</li><li>자동 읽기가 아닐 때 일문짱·일문섞 카드의 <b>▶ 문장 듣기</b> 버튼은 <b>▶ 문장 듣기 버튼 반복 횟수</b>(1~5회)만큼 반복해서 읽어요.</li><li>읽는 동안에는 화면이 꺼지지 않아요. (배터리 절약 모드에서는 휴대폰이 무시할 수 있어요.)</li></ul>"], ["④ 따라다니는 버튼 · Pin 책갈피", "<ul><li>형광펜 카드 듣기를 켜면 오른쪽 아래에 반투명 버튼이 따라다녀요. <b>큰 버튼</b> 시작·일시 정지·이어 읽기 · <b>◀ ▶</b> 이전·다음 · <b>■</b> 멈추기 · 위의 <b>숫자</b>를 누르면 지금 카드로 이동. 끌어서 옮길 수 있어요.</li><li>자동 읽기를 하면 읽는 카드에 <b>Pin</b>이 꽂혀서, 앱을 껐다 켜도(다른 기기에서도) 그 카드부터 이어 읽어요. 카드 오른쪽 위 동그란 Pin을 눌러 직접 꽂거나 뺄 수도 있어요.</li><li>시작 순서: Pin 카드 → 펼쳐 둔 카드 → 처음부터. 끝까지 읽으면 Pin이 빠져요.</li></ul>"], ["⑤ 퀴즈", "<ul><li><b>퀴즈 시작</b>을 누르면 지금 목록에서 뜻 맞히기 문제가 나와요(일문섞 제외). 문제 수는 학습 설정에서 정해요.</li><li>틀리면 2번까지 다시 도전할 수 있고, 읽기 → 예문 → 보기 줄이기 순서로 힌트가 나와요.</li><li>맞힌 카드는 민트, 끝내 틀린 카드는 크림색이 돼요.</li></ul>"], ["⑥ 일문짱 — 문장 완성하기", "<ul><li>펼치면 문장이 <b>분석 카드</b>로 쪼개지는데, 일본어는 가려지고 한국어 뜻만 보여요.</li><li>아래 <b>보기</b>에서 분홍 테두리 칸(지금 칸)에 맞는 일본어를 골라 채우세요. 맞히면 읽어 주고 변화 설명(예: 気楽だ → 気楽に)이 나와요.</li><li><b>▶ 문장 듣기</b>를 누르면 버튼이 <b>■ 정지</b>로 바뀌고, 한 번 더 누르면 멈춰요.</li><li><b>▶ 문장 듣기</b> 옆 <b>속도 슬라이드</b>로 읽는 속도(0.5배~1.5배)를 바꿀 수 있어요. 분석 카드를 한 장씩 읽을 때와 자동 읽기에도 같은 속도가 쓰이고, 다른 기기와 동기화돼요. 따라다니는 재생 버튼 아래에도 같은 속도 슬라이드가 있어요.</li><li>카드의 <b>▶ 문장 듣기</b>는 학습 설정의 <b>▶ 문장 듣기 버튼 반복 횟수</b>(1~5회)만큼 되풀이해 읽어요. 다른 소리를 누르면 멈춰요.</li><li>다 채우면 전체 문장·해석·<b>📘 해설</b>이 보여요. <b>다시 풀기</b> · <b>정답 보기</b>도 있어요.</li><li>채운 분석 카드는 <b>한 번 누르면 읽어 주고</b>, <b>두 번 빠르게 누르면 그 일본어가 복사</b>돼요(아래에 “복사했어요”가 잠깐 떠요). 이때 <b>요미가나 · 뜻 · 변형 설명 한 줄 · 전체 문장</b>과 함께 <b>“왜 이런 모양이 되었는지(기본형 · 무엇을 빼고 무엇을 붙였는지 · 느낌) 초등학교 5학년도 알 수 있게 차분히 설명하고, 예문 3개를 만들어 줘. 한자 옆에는 꼭 요미가나를 괄호로. 마지막에 한자가 왜 그렇게 읽히는지 우리 한자음과 비교한 어원 설명도”</b>라는 요청이 자동으로 붙어서, AI(Claude·ChatGPT·Gemini)에 그대로 붙여 넣으면 돼요. 학습 설정에서 끄거나 일본어만 복사하게 바꿀 수 있어요.</li><li>초록 카드는 모양이 바뀐 단어(활용형), 파란 카드는 그대로 쓰인 단어·조사예요.</li><li>문장을 완성하면 <b>일섞 이동</b> 버튼이 나와서, 같은 문장을 일문섞에서 바로 바꿔 볼 수 있어요.</li><li>일문짱 퀴즈는 한국어 문장을 보고, 조사·끝말이 살짝 다른 일본어 문장 4개 중 정답을 고르는 방식이에요.</li></ul>"], ["⑦ 일문섞 — 바꿔 끼워 새 문장 만들기", "<ul><li><b>점선 카드</b>가 바꿀 수 있는 자리예요. 누르면 그 자리의 보기가 나오고, 보기를 누르면 카드가 바뀌며(노란 카드) 읽어 줘요. “원래”를 누르면 되돌아가요.</li><li>바꿔 끼운 표현은 앱을 껐다 켜도 그대로 남고, 동기화로 다른 기기에도 똑같이 보여요. <b>처음으로</b>를 누르면 원래 문장으로 돌아가요.</li><li>분석 카드를 <b>한 번 누르면 읽어 주고</b>(점선 카드는 보기도 열려요), <b>두 번 빠르게 누르면 일본어가 복사</b>돼요. 아래 <b>보기</b>를 두 번 빠르게 눌러도 그 표현으로 바꿔 끼우면서 복사돼요. 바꿔 끼운 카드는 바뀐 말과 함께 원래 어떤 말을 바꿨는지, 지금 만든 문장, AI 분석 요청이 같이 복사돼요. 학습 설정의 <b>분석 카드를 두 번 빠르게 누르면 일본어 복사</b>로 켜고 끌 수 있어요.</li><li><b>일문 이동</b>을 누르면 같은 문장의 일문짱 카드(조각 맞추기)로 바로 가요.</li><li><b>🔍 문장 확인</b>: 새 문장, 바꾼 부분과 설명, <b>👍 Best 표현</b>이 나와요.</li><li><b><span class=\"ok-chk\">✔</span> AI에게 확인받기</b>를 펼치면 문장을 직접 고쳐 쓰고 <b>Claude / ChatGPT / Gemini</b>에게 물어볼 수 있어요. 판정·해석·고친 문장(무엇을 빼고 붙였는지 차근차근)·예문 3개를 묻는 질문이 자동으로 만들어지고 복사돼요. 설명은 초등학교 5학년도 알 수 있게, 모든 한자에 요미가나를 붙여 달라고 부탁해요. (Gemini는 붙여 넣기만 하면 돼요.)</li></ul>"], ["⑧ 내 예문 · 도움 메모", "<ul><li>일문섞 카드를 펼치면 <b>📝 내 예문</b>이 있어요. <b>✏️ 예문 쓰기</b>를 눌러 펼친 뒤 <b>일본어</b>와 <b>한국어 뜻</b>을 적고 <b>예문 저장</b>.</li><li>저장한 예문은 일본어 밑에 뜻이 보이는 카드로 계속 쌓여요. <b>▶</b> 듣기 · <b>삭제</b>(한 번 더 <b>삭제할게요</b>를 눌러야 지워져요).</li><li>요미가나는 漢字(かんじ)처럼 괄호로 적으면 위에 표시돼요.</li><li>예문은 구글 시트 「일문 내 예문 모음」에 저장되고 시트에서도 지워져요.</li><li><b>🗒️ 도움 메모</b>: 일문섞은 내 예문 아래, 일문짱은 풀기 전에는 <b>정답 보기</b> 아래, 문장을 완성하면 해설 아래에 있어요. <b>✏️ 메모 쓰기</b>를 펼쳐 AI 답변이나 정리한 내용을 <b>그대로 붙여 넣고 메모 저장</b>을 누르면, 노션처럼 제목·목록·표가 깔끔하게 정리되고 요미가나는 한자 위에 붙어 보여요. (** 나 > 같은 기호는 빠져요) 쓰는 칸 위의 <b>형광펜(노랑·분홍·연두·하늘·주황) · 오디오 형광펜 · ⭐ 별표 · 굵게 · 밑줄 · 가⁺ 크게 · 가⁻ 작게</b> 버튼으로 꾸밀 수 있어요. <b>크게·작게</b>는 글자를 끌어서 고른 뒤 누르고, 누를수록 한 단계씩 더 커지거나 작아져요(작게 2단계 ~ 크게 3단계). 커진 글자를 다시 골라 반대 버튼을 누르면 원래 크기로 돌아가요. <b>정렬</b>(왼쪽·가운데·오른쪽)은 커서가 있는 줄(또는 고른 여러 줄)을 맞추고, 같은 버튼을 다시 누르면 왼쪽으로 돌아가요. 표 안에서 누르면 그 <b>세로줄 전체</b>가 정렬돼요. <b>H 제목</b>은 줄을 제목으로 바꾸거나 되돌려요. <b>▦ 표</b>를 누르면 3칸 × 3줄 표가 생기고, 표 안을 누르면 <b>표 고치기</b> 줄이 나타나서 <b>＋/－ 가로줄 · ＋/－ 세로줄 · 🗑 표 삭제</b>를 할 수 있어요. 표 글자가 넘치면 표 너비에 맞게 글자가 저절로 작아져요. <b>― 구분선</b>은 가로선을 넣고, <b>↶ 되돌리기 · ↷ 다시</b>로 방금 한 일을 취소하거나 다시 할 수 있어요(컴퓨터는 Ctrl+Z · Ctrl+Y). <b>오디오 형광펜</b>을 칠하면 민트색 밑줄과 <b>▶</b> 버튼이 생겨서, 누르면 그 부분을 소리로 읽어 줘요(일본어·한국어·영어). 붙여 넣을 때는 <b>。 ！ ？로 끝나는 일본어 문장</b>에 오디오 형광펜이 <b>자동으로</b> 칠해져요(이어진 문장은 ▶ 하나로 함께 읽어요. 학습 설정에서 끌 수 있어요). 여러 문장이나 여러 줄을 한 번에 칠하면 마지막에 ▶ 하나가 생기고, 누르면 칠한 곳 전체를 이어서 읽어 줘요. <b>• 목록</b>은 커서가 있는 줄(또는 고른 여러 줄) 앞의 점을 넣거나 빼요. 붙여 넣을 때 내용 없이 점이나 '-'만 있는 줄은 자동으로 빠져요. <b>지우개</b>는 고른 곳(또는 커서가 있는 곳)의 형광펜과 오디오 형광펜을 지워요. 글자를 끌어서 고른 뒤 누르고, 같은 버튼을 다시 누르면 풀려요. 별표는 커서가 있는 줄 앞에 달리고, 다시 누르면 빠져요.</li><li>메모는 계속 쌓이고, 같은 번호 문장이면 일문짱·일문섞 어디서든 함께 보여요. <b>복사 · 수정 · 삭제</b>(한 번 더 <b>삭제할게요</b>)를 할 수 있어요. 다른 기기에도 동기화돼요.</li></ul>"], ["⑨ 기기 간 동기화", "<ul><li>휴대폰·컴퓨터 어디서 열어도 <b>형광펜 카드 · 맞힌/다시 볼 카드 · Pin · 일문섞에서 바꿔 끼운 표현 · 도움 메모 · 학습 설정 · 내 예문</b>이 같아져요. 다른 기기에서 따로 설정할 것은 없어요.</li><li><b>1. 평소에는 어느 기기에서 하든 서로 맞춰요.</b> 앱을 열 때·돌아올 때·설정 화면을 열 때 가져오고, 바꾸면 몇 초 안에 올려요. 카드·메모를 하나씩 비교해서 합치기 때문에 휴대폰과 컴퓨터에서 칠한 것이 모두 남고, 지운 것은 양쪽에서 지워져요. 같은 것을 양쪽에서 바꾸면 나중에 바꾼 쪽이 남아요. 다른 기기 화면은 실시간이 아니라 그 앱으로 돌아올 때 맞춰지고, 인터넷이 끊겼을 때 바꾼 것은 연결되면 올라가요. 바로 맞추고 싶으면 <b>연결·설정 → 지금 동기화</b>.</li><li><b>주의: Claude 대화창 옆에 열리는 미리보기 화면</b>은 구글 시트에 연결할 수 없어서 동기화가 되지 않아요. 공부와 메모는 설치한 앱(humbort0.github.io/jp-en-vocab)에서 하세요. 미리보기에서 바꾼 것(도움 메모·형광펜 등)은 위쪽 안내나 연결·설정의 <b>설치한 앱으로 보내서 동기화</b>를 한 번 누르면, 설치한 앱이 열리면서 자동으로 합쳐지고 동기화돼요.</li><li><b>2. 기준 기기로 정하는 순간에만 한 번 덮어써요.</b> 주로 쓰는 기기에서 <b>이 기기를 기준 기기로</b>를 체크하면 그 기기 내용이 다른 모든 기기(새로 설치한 곳 포함)에 그대로 덮어써지고, 다른 기기에만 있던 것은 사라져요. 그 다음부터는 1번처럼 어느 기기에서 바꾸든 서로 맞춰요. 다시 엉키면 기준 기기에서 <b>이 기기 내용으로 모든 기기 다시 맞추기</b>. 기기 이름을 적어 두면 다른 기기에서 어느 기기가 기준인지 보여요.</li></ul>"], ["⑩ 탭을 오갈 때 · 앱을 닫을 때", "<ul><li>탭을 오가도 각 탭의 형광펜 모음, 버튼 선택, 펼친 카드, 일시 정지 위치가 그대로 남아요. 읽는 중에 다른 탭으로 가면 자동으로 일시 정지돼요.</li><li>앱을 완전히 닫으면 화면 상태는 처음으로 돌아가지만, 형광펜·Pin·학습 기록·예문은 계속 남아요.</li></ul>"], ["⑪ 구글 시트 고치기", "<ul><li>단어·패턴·문장은 모두 구글 시트에서 불러와요. 아래 <b>시트 열기 ↗</b>로 고친 뒤 <b>시트에서 불러오기</b>를 누르면 반영돼요.</li><li>칸 적는 법은 <b>시트 양식 보기</b>에 있어요. 요미가나는 한자 바로 뒤 괄호에 적고, 칸 맨 앞에 작은따옴표(')는 쓰지 마세요(「」나 ‘’를 쓰세요).</li></ul>"], ["⑫ 이럴 땐 이렇게", "<ul><li><b>새 기능이 안 보여요</b> → 앱을 완전히 닫았다 다시 열기(인터넷 창이면 새로고침 두 번). 이 설명서 오른쪽 위 <b>앱 버전</b> 숫자로 최신인지 확인할 수 있어요.</li><li><b>다른 기기와 형광펜이 달라요</b> → 두 기기 모두 <b>지금 동기화</b>. “Apps Script 코드를 새 버전으로” 안내가 나오면 <b>연결 코드 업데이트</b> 순서대로 한 번만 하면 돼요.</li><li><b>소리가 안 나요</b> → 휴대폰 무음·미디어 음량을 확인하고, 일본어 음성이 설치돼 있는지 확인하세요.</li><li><b>시트를 고쳤는데 그대로예요</b> → <b>시트에서 불러오기</b>를 누르세요.</li></ul>"]];
+var APP_VER='97';
 function manualHtml(){return '<section class="panel manual"><h2>📖 사용 설명서</h2><p class="note">궁금한 항목을 눌러 펼쳐 보세요. <span class="ver">앱 버전 '+APP_VER+'</span></p>'+
   MANUAL.map(function(m){return '<details class="more"><summary>'+m[0]+'</summary><div class="man-body">'+m[1]+'</div></details>';}).join('')+'</section>';}
 function viewSettings(){
@@ -1978,18 +2005,19 @@ function memoWrapSel(ed,r,open,close,kind){
   var w2=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);while((n=w2.nextNode())){if(/[-]/.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(/[-]/g,'');}
   memoUi(ed.dataset.memodraft).html=ed.innerHTML;}
 /* 붙여 넣기: 브라우저에 맡기지 않고 커서 자리에 표시를 넣은 뒤 통째로 다시 그려요 (요미가나 안 깨짐) */
-function memoInsertMd(ed,md){var sl=window.getSelection(),r=null;
+function memoInsertMd(ed,md,block){var sl=window.getSelection(),r=null;
   if(sl&&sl.rangeCount&&ed.contains(sl.getRangeAt(0).startContainer))r=sl.getRangeAt(0);
   else{r=document.createRange();r.selectNodeContents(ed);r.collapse(false);}
   var up=function(n,q){var e=n.nodeType===1?n:n.parentNode;return e&&e.closest?e.closest(q):null;};
-  var rb=up(r.startContainer,'ruby');if(rb&&ed.contains(rb))r.setStartBefore(rb);rb=up(r.endContainer,'ruby');if(rb&&ed.contains(rb))r.setEndAfter(rb);
+  var rb=up(r.startContainer,'ruby');if(r.collapsed){if(rb&&ed.contains(rb)){r.setStartAfter(rb);r.collapse(true);}}
+  else{if(rb&&ed.contains(rb))r.setStartBefore(rb);rb=up(r.endContainer,'ruby');if(rb&&ed.contains(rb))r.setEndAfter(rb);}
   var pb=up(r.startContainer,'.aud-play');if(pb&&ed.contains(pb))r.setStartAfter(pb);
   if(!r.collapsed)r.deleteContents();
   var mk=document.createTextNode('');r.insertNode(mk);
   var full=htmlToMd(ed.innerHTML),i=full.indexOf('');if(i<0){full=full+'\n\n';i=full.indexOf('');}
   var ls=full.lastIndexOf('\n',i-1)+1,le=full.indexOf('\n',i);if(le<0)le=full.length;
-  var before=full.slice(ls,i).trim(),after=full.slice(i+1,le).trim(),multi=/\n/.test(md.trim());
-  var ins=md.trim();if(multi&&before)ins='\n\n'+ins;if(multi&&after)ins=ins+'\n\n';
+  var before=full.slice(ls,i).trim(),after=full.slice(i+1,le).trim(),multi=block||/\n/.test(md.trim());
+  var ins=md.trim();if(multi&&before)ins='\n\n'+ins;if(block||multi&&after)ins=ins+'\n\n';
   full=full.slice(0,i)+ins+''+full.slice(i+1);
   ed.innerHTML=memoLockRuby(mdRender(full));
   var tw=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),n,done=false;
@@ -2015,7 +2043,11 @@ function memoToggleList(ed,r){var S1='\uE000',S2='\uE001',rg=r.cloneRange();
   memoUi(ed.dataset.memodraft).html=ed.innerHTML;}
 function memoNormalize(ed){ed.innerHTML=memoLockRuby(mdRender(htmlToMd(ed.innerHTML)));}
 function memoBlock(node,ed){var n=node.nodeType===1?node:node.parentNode;while(n&&n!==ed&&n.parentNode!==ed&&!/^(LI|P|DIV|TD|TH)$/.test(n.tagName))n=n.parentNode;return n&&n!==ed?n:null;}
-function memoFmt(kind,ed){var sl=memoRestore(ed,false);if(!sl.rangeCount)return;var r=sl.getRangeAt(0);
+function memoFmt(kind,ed,c){if(kind==='undo'||kind==='redo'){memoHistGo(ed,kind==='redo');return;}
+  var h=memoH(ed),before=ed.innerHTML;memoFmt0(kind,ed,c);
+  if(ed.innerHTML!==before){h.u.push(before);if(h.u.length>60)h.u.shift();h.r=[];}h.last=ed.innerHTML;clearTimeout(h.tm);h.tm=0;
+  memoUi(ed.dataset.memodraft).html=ed.innerHTML;fitTables(ed);memoTblState();}
+function memoFmt0(kind,ed){var sl=memoRestore(ed,false);if(!sl.rangeCount)return;var r=sl.getRangeAt(0);
   if(r.collapsed&&/^(mark|aud|bold|under|big|small)$/.test(kind)){var cn=r.startContainer,ce=cn.nodeType===1?cn:cn.parentNode,inside=ce&&ce.closest&&ce.closest(kind==='aud'?'.aud':kind==='mark'?'mark':/^(big|small)$/.test(kind)?'.fs':'b,strong,u');
     if(!(inside&&ed.contains(inside))){sl=memoRestore(ed,true);if(sl.rangeCount)r=sl.getRangeAt(0);}}
   try{document.execCommand('styleWithCSS',false,false);}catch(x){}
@@ -2046,6 +2078,17 @@ function memoFmt(kind,ed){var sl=memoRestore(ed,false);if(!sl.rangeCount)return;
     else if(r.collapsed)toast('크기를 바꿀 글자를 먼저 끌어서 고르세요');
     else if(!nz){ed.querySelectorAll('.fs').forEach(function(x){if(x.parentNode&&r.intersectsNode(x)){var ff2=document.createDocumentFragment();while(x.firstChild)ff2.appendChild(x.firstChild);x.parentNode.replaceChild(ff2,x);}});memoNormalize(ed);}
     else memoWrapSel(ed,r,'^'+nz+'^','^^','size');}
+  else if(kind==='al'){var ac=arguments[2]||'l',acl=memoUp(r.startContainer,'td,th');
+    if(acl&&ed.contains(acl)){var atb=acl.closest('table'),aci=acl.cellIndex,same=(acl.getAttribute('data-al')||'l')===ac;if(same&&ac!=='l')ac='l';
+      [].slice.call(atb.rows).forEach(function(tr){var c2=tr.cells[aci];if(!c2)return;if(ac==='l')c2.removeAttribute('data-al');else c2.setAttribute('data-al',ac);});}
+    else memoAlign(ed,r,ac);}
+  else if(kind==='head'){memoHead(ed,r);}
+  else if(kind==='table'||kind==='hr'){var inT=memoUp(r.startContainer,'.md-tw,table');
+    if(inT&&ed.contains(inT)){var tw0=inT.closest('.md-tw')||inT,r0=document.createRange();r0.setStartAfter(tw0);r0.collapse(true);sl.removeAllRanges();sl.addRange(r0);}
+    if(kind==='hr')memoInsertMd(ed,'---',true);
+    else{memoInsertMd(ed,'| \uE010 |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |',true);
+      var tw4=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),n4;while((n4=tw4.nextNode())){var p4=n4.nodeValue.indexOf('\uE010');if(p4>=0){n4.nodeValue=n4.nodeValue.replace('\uE010','');var cr4=document.createRange();cr4.setStart(n4,p4);cr4.collapse(true);sl.removeAllRanges();sl.addRange(cr4);break;}}}}
+  else if(/^t(row|col)[+-]$|^tdel$/.test(kind)){var tcl=memoUp(r.startContainer,'td,th');if(!tcl||!ed.contains(tcl))toast('표 안의 칸을 먼저 누르세요');else memoTblOp(ed,tcl,kind,sl);}
   else if(kind==='list'){memoToggleList(ed,r);}
   else if(kind==='star'){var b=memoBlock(r.startContainer,ed);
     if(b){var tw=document.createTreeWalker(b,NodeFilter.SHOW_TEXT),tn=tw.nextNode();
@@ -2056,6 +2099,66 @@ function memoFmt(kind,ed){var sl=memoRestore(ed,false);if(!sl.rangeCount)return;
       var ft=c.nodeType===3?c:document.createTreeWalker(c,NodeFilter.SHOW_TEXT).nextNode();
       if(ft&&/^\s*⭐\s?/.test(ft.nodeValue))ft.nodeValue=ft.nodeValue.replace(/^\s*⭐\s?/,'');else ed.insertBefore(document.createTextNode('⭐ '),c);}}
   memoUi(ed.dataset.memodraft).html=ed.innerHTML;}
+function memoUp(n,q){var e=n&&(n.nodeType===1?n:n.parentNode);return e&&e.closest?e.closest(q):null;}
+/* 표 안 글자가 넘치면 표 너비에 맞춰 글자를 줄여요 (가장 작게 70%까지, 그래도 넘치면 줄을 바꿔요) */
+function fitTables(root){if(!root||!root.querySelectorAll)return;root.querySelectorAll('.md-tw').forEach(function(w){var t=w.querySelector('table');if(!t)return;var cw=w.clientWidth;if(!cw)return;
+  t.style.fontSize='';t.style.whiteSpace='nowrap';var sw=t.scrollWidth;if(sw<=cw+1){t.style.whiteSpace='';return;}
+  var base=parseFloat(getComputedStyle(t).fontSize)||13,f=Math.max(.7,cw/sw*.97);t.style.fontSize=(base*f).toFixed(1)+'px';if(t.scrollWidth>cw+1)t.style.whiteSpace='';});}
+var fitTm=0;window.addEventListener('resize',function(){clearTimeout(fitTm);fitTm=setTimeout(function(){fitTables(app);},200);});
+/* 되돌리기 · 다시 하기 */
+function memoH(ed){if(!ed._h)ed._h={u:[],r:[],last:ed.innerHTML,tm:0};return ed._h;}
+function memoHistGo(ed,redo){var h=memoH(ed),from=redo?h.r:h.u,to=redo?h.u:h.r;if(!from.length){toast(redo?'다시 할 것이 없어요':'되돌릴 것이 없어요');return;}
+  clearTimeout(h.tm);h.tm=0;to.push(ed.innerHTML);ed.innerHTML=from.pop();h.last=ed.innerHTML;ed.focus();
+  try{var sl=window.getSelection(),cr=document.createRange();cr.selectNodeContents(ed);cr.collapse(false);sl.removeAllRanges();sl.addRange(cr);}catch(e){}
+  memoUi(ed.dataset.memodraft).html=ed.innerHTML;fitTables(ed);memoTblState();}
+function memoTyped(ed){var h=memoH(ed);if(!h.tm&&h.last!==ed.innerHTML){h.u.push(h.last);if(h.u.length>60)h.u.shift();h.r=[];}
+  clearTimeout(h.tm);h.tm=setTimeout(function(){h.tm=0;fitTables(ed);},700);h.last=ed.innerHTML;}
+/* 줄 단위로 바꾸기(정렬·제목): 커서/고른 곳에 표시를 넣고 글을 줄로 나눠 고친 뒤 다시 그려요 */
+function memoLineOp(ed,r,fn){var S1='',S2='',rg=r.cloneRange();
+  var rb=memoUp(rg.startContainer,'ruby');if(rb&&ed.contains(rb))rg.setStartBefore(rb);rb=memoUp(rg.endContainer,'ruby');if(rb&&ed.contains(rb))rg.setEndAfter(rb);
+  var e1=document.createTextNode(S2),s1=document.createTextNode(S1);var re=rg.cloneRange();re.collapse(false);re.insertNode(e1);var rs=rg.cloneRange();rs.collapse(true);rs.insertNode(s1);
+  var md=htmlToMd(ed.innerHTML),L=md.split('\n'),a=-1,b=-1;L.forEach(function(l,i){if(a<0&&l.indexOf(S1)>=0)a=i;if(l.indexOf(S2)>=0)b=i;});
+  if(a>=0&&b>=0){var rows=[];for(var i=a;i<=b;i++){var cl=L[i].replace(/[-]/g,'');if(cl.trim()&&!/^\s*\|/.test(cl)&&!/^\s*(-{3,}|\*{3,})\s*$/.test(cl)&&!/^```/.test(cl))rows.push(i);}fn(L,rows);md=L.join('\n');}
+  ed.innerHTML=memoLockRuby(mdRender(md));
+  var tw=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),n,sl=window.getSelection(),placed=false;
+  while((n=tw.nextNode())){var p=n.nodeValue.indexOf(S1);if(p>=0&&!placed){n.nodeValue=n.nodeValue.replace(S1,'');var cr=document.createRange();cr.setStart(n,Math.min(p,n.nodeValue.length));cr.collapse(true);sl.removeAllRanges();sl.addRange(cr);placed=true;}
+    if(/[-]/.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(/[-]/g,'');}}
+var MEMO_LP=/^(\s*(?:(?:[-*•・]|\d+[.)])\s+|#{1,6}\s+)?)([]*)(?:\{:([cr])\})?/;
+function memoAlign(ed,r,ac){memoLineOp(ed,r,function(L,rows){if(!rows.length)return;var t=ac;
+  if(ac!=='l'&&rows.every(function(i){return (MEMO_LP.exec(L[i])[3]||'l')===ac;}))t='l';
+  rows.forEach(function(i){L[i]=L[i].replace(MEMO_LP,function(m0,pre,mk){return pre+mk+(t==='l'?'':'{:'+t+'}');});});});}
+function memoHead(ed,r){var skipped=0;memoLineOp(ed,r,function(L,rows){var LI=/^[]*\s*(?:[-*•・]|\d+[.)])\s+/,HP=/^([]*)\s*#{1,6}\s+/;
+  var ok=rows.filter(function(i){if(LI.test(L[i])){skipped++;return false;}return true;});if(!ok.length)return;
+  var allH=ok.every(function(i){return HP.test(L[i]);});
+  ok.forEach(function(i){var l=L[i];if(allH)L[i]=l.replace(HP,'$1');else if(!HP.test(l)){var mk=(/^[]*/.exec(l)||[''])[0];L[i]='## '+mk+l.slice(mk.length);}});});
+  if(skipped)toast('목록 줄은 제목으로 바꾸지 않아요');}
+/* 표 고치기: 가로줄·세로줄 더하기/빼기, 표 지우기 */
+function memoTblOp(ed,cl,kind,sl){var tb=cl.closest('table'),tr=cl.parentNode,ci=cl.cellIndex,rows=[].slice.call(tb.rows),go=null,
+    ncol=Math.max.apply(null,rows.map(function(x){return x.cells.length;}));
+  var alAt=function(i){var c=rows[0]&&rows[0].cells[i];return c?c.getAttribute('data-al'):null;};
+  var cell=function(tag,al){var c=document.createElement(tag);if(al)c.setAttribute('data-al',al);return c;};
+  var inHead=function(x){return x.parentNode.tagName==='THEAD';};
+  if(kind==='trow+'){var nr=document.createElement('tr');for(var i=0;i<ncol;i++)nr.appendChild(cell('td',alAt(i)));
+    if(inHead(tr)){var tbd=tb.tBodies[0]||tb.appendChild(document.createElement('tbody'));tbd.insertBefore(nr,tbd.firstChild);}else tr.parentNode.insertBefore(nr,tr.nextSibling);
+    go=nr.cells[Math.min(ci,nr.cells.length-1)];}
+  else if(kind==='tcol+'){rows.forEach(function(x){var ref=x.cells[ci],c=cell(inHead(x)?'th':'td');if(ref&&ref.nextSibling)x.insertBefore(c,ref.nextSibling);else x.appendChild(c);if(x===tr)go=c;});}
+  else if(kind==='trow-'){if(rows.length<=1)kind='tdel';
+    else if(inHead(tr)){var nx=rows.filter(function(x){return !inHead(x);})[0];[].slice.call(nx.cells).forEach(function(c){var th=document.createElement('th');[].slice.call(c.attributes).forEach(function(a){th.setAttribute(a.name,a.value);});while(c.firstChild)th.appendChild(c.firstChild);nx.replaceChild(th,c);});
+      tr.parentNode.replaceChild(nx,tr);go=nx.cells[Math.min(ci,nx.cells.length-1)];}
+    else{var nb=tr.nextElementSibling||tr.previousElementSibling||rows[0];tr.parentNode.removeChild(tr);go=nb.cells[Math.min(ci,nb.cells.length-1)];}}
+  else if(kind==='tcol-'){if(ncol<=1)kind='tdel';else{rows.forEach(function(x){if(x.cells[ci])x.deleteCell(ci);});go=tr.cells[Math.min(ci,tr.cells.length-1)];}}
+  if(kind==='tdel'){var w=tb.closest('.md-tw')||tb,par=w.parentNode,nxt=w.nextSibling;par.removeChild(w);toast('표를 지웠어요 · ↶ 되돌리기로 살릴 수 있어요');
+    var cr=document.createRange();if(nxt&&nxt.parentNode===par)cr.setStartBefore(nxt);else{cr.selectNodeContents(par);cr.collapse(false);}cr.collapse(true);sl.removeAllRanges();sl.addRange(cr);return;}
+  if(go){var cr2=document.createRange();cr2.selectNodeContents(go);cr2.collapse(false);sl.removeAllRanges();sl.addRange(cr2);}}
+/* 커서가 표 안에 있을 때만 '표 고치기' 줄을 보여요 */
+function memoTblState(){var sl=window.getSelection(),n=sl&&sl.rangeCount?sl.anchorNode:null,cl=n?memoUp(n,'td,th'):null,ed=cl?cl.closest('.memo-ed'):null,cur=ed?ed.closest('.memo-write'):null;
+  app.querySelectorAll('.memo-tools').forEach(function(x){x.classList.toggle('in-tbl',!!cur&&x.closest('.memo-write')===cur);});}
+document.addEventListener('selectionchange',memoTblState);
+app.addEventListener('focusin',function(e){var ed=e.target.closest&&e.target.closest('.memo-ed');if(ed)memoH(ed);},true);
+app.addEventListener('keydown',function(e){var ed=e.target.closest&&e.target.closest('.memo-ed');if(!ed||!(e.ctrlKey||e.metaKey)||e.altKey)return;var k=(e.key||'').toLowerCase();
+  if(k==='z'||k==='y'){e.preventDefault();memoHistGo(ed,k==='y'||e.shiftKey);}},true);
+app.addEventListener('beforeinput',function(e){var ed=e.target.closest&&e.target.closest('.memo-ed');if(!ed)return;
+  if(e.inputType==='historyUndo'||e.inputType==='historyRedo'){e.preventDefault();memoHistGo(ed,e.inputType==='historyRedo');}},true);
 app.addEventListener('pointerdown',function(e){if(e.target.closest&&e.target.closest('[data-mfmt],.memo-ed .aud-play'))e.preventDefault();},true);
 app.addEventListener('mousedown',function(e){if(e.target.closest&&e.target.closest('[data-mfmt]'))e.preventDefault();},true);
 app.addEventListener('click',function(e){var bt=e.target.closest&&e.target.closest('[data-mfmt]');if(!bt)return;e.preventDefault();e.stopPropagation();
@@ -2070,15 +2173,15 @@ app.addEventListener('click',function(e){var pb=e.target.closest&&e.target.close
 app.addEventListener('paste',function(e){var ed=e.target&&e.target.closest?e.target.closest('.memo-ed'):null;if(!ed||!e.clipboardData)return;
   var html=e.clipboardData.getData('text/html'),md=html?htmlToMd(html,{plain:true}):'';if(!md)md=e.clipboardData.getData('text/plain')||'';md=stripStars(md);if(!md.trim())return;
   e.preventDefault();if(settings.memoAutoAud!==false){md=memoAutoAud(md);if(memoAutoAud.last)setTimeout(function(){toast('🔊 일본어 문장 '+memoAutoAud.last+'곳에 오디오 형광펜을 칠했어요');},50);}
-  memoInsertMd(ed,md);
+  var h0=memoH(ed),b0=ed.innerHTML;memoInsertMd(ed,md);if(ed.innerHTML!==b0){h0.u.push(b0);h0.r=[];}h0.last=ed.innerHTML;fitTables(ed);
   memoUi(ed.dataset.memodraft).html=ed.innerHTML;});
-app.addEventListener('toggle',function(e){var d=e.target;if(d.classList&&d.classList.contains('memo-write')){memoUi(d.dataset.k).open=d.open;return;}
+app.addEventListener('toggle',function(e){var d=e.target;if(d.classList&&d.classList.contains('memo-write')){memoUi(d.dataset.k).open=d.open;if(d.open)fitTables(d);return;}
   if(d.classList&&(d.classList.contains('sx-ai')||d.classList.contains('ex-write'))){var dk=d.dataset.k,dw=words().filter(function(x){return key(S.lang,x)===dk;})[0];if(dw){if(d.classList.contains('ex-write'))jmState(dw,dk).exOpen=d.open;else jmState(dw,dk).aiOpen=d.open;}}},true);
 app.addEventListener('input',function(e){
   var id=e.target.id;
   if(e.target.dataset&&e.target.dataset.exdraft!=null){var xk=e.target.dataset.exdraft,xw=words().filter(function(x){return key(S.lang,x)===xk;})[0];if(xw)jmState(xw,xk).exDraft=e.target.value;return;}
   if(e.target.dataset&&e.target.dataset.rate!=null){rateLive(e.target.value);return;}
-  if(e.target.dataset&&e.target.dataset.memodraft!=null){memoUi(e.target.dataset.memodraft).html=e.target.innerHTML;return;}
+  if(e.target.dataset&&e.target.dataset.memodraft!=null){memoTyped(e.target);memoUi(e.target.dataset.memodraft).html=e.target.innerHTML;return;}
   if(e.target.dataset&&e.target.dataset.exko!=null){var yk=e.target.dataset.exko,yw=words().filter(function(x){return key(S.lang,x)===yk;})[0];if(yw)jmState(yw,yk).exKo=e.target.value;return;}
   if(id==='in-devname'){settings.devName=e.target.value;saveRaw('vq.settings',settings);return;}
   if(id==='in-exurl'){settings.exUrl=e.target.value.trim();saveRaw('vq.settings',settings);return;}
