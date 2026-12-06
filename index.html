@@ -1648,7 +1648,7 @@ var toastTimer=null;
 function toast(msg){var el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.appendChild(el);}
   el.textContent=msg;el.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('on');},1800);}
 function speakChip(k,i,text){sentRepTk++;if(!canSpeak)return;try{window.speechSynthesis.cancel();}catch(e){}hlClear();hlSet(k,i);var my=hlRun.tk;
-  try{var u=new SpeechSynthesisUtterance(sayText(text,'ja'));u.lang='ja-JP';u.rate=.9;u.onend=u.onerror=function(){if(my===hlRun.tk)hlClear();};window.speechSynthesis.speak(u);}catch(e){}}
+  try{var u=new SpeechSynthesisUtterance(sayText(kanaOf(text),'ja'));u.lang='ja-JP';u.rate=.9;u.onend=u.onerror=function(){if(my===hlRun.tk)hlClear();};window.speechSynthesis.speak(u);}catch(e){}}
 var K2H=(function(){var a='あ아い이う우え에お오か카き키く쿠け케こ코が가ぎ기ぐ구げ게ご고さ사し시す스せ세そ소ざ자じ지ず즈ぜ제ぞ조た타ち치つ츠て테と토だ다ぢ지づ즈で데ど도な나に니ぬ누ね네の노は하ひ히ふ후へ헤ほ호ば바び비ぶ부べ베ぼ보ぱ파ぴ피ぷ푸ぺ페ぽ포ま마み미む무め메も모や야ゆ유よ요ら라り리る루れ레ろ로わ와を오ん응',o={};for(var i=0;i<a.length;i+=2)o[a[i]]=a[i+1];return o;})();
 function hintSegs(t){
   var parts=String(plain(t)).split(/([぀-ヿ一-鿿々ー〜～]+)/),out=[];
@@ -1677,7 +1677,7 @@ function speakItems(items,done){
 function sentItemsToRead(w,k){
   var st=S.lang==='jm'?jmState(w,k):null,ch=w.chips||[],items=[];
   for(var r=0;r<settings.repSent;r++){
-    ch.forEach(function(c,i){var cc=st?jmChip(w,st,i):c;items.push({text:cc.jp,pre:(function(j){return function(){hlClear();hlSet(k,j);};})(i)});});
+    ch.forEach(function(c,i){var cc=st?jmChip(w,st,i):c;items.push({text:kanaOf(cc.jp),pre:(function(j){return function(){hlClear();hlSet(k,j);};})(i)});});
     items.push({sent:1,k:k,w:w,st:st,pre:hlClear});
   }
   if(settings.readHint&&!st)(w.rules||[]).forEach(function(rl){hintSegs(rl).forEach(function(sg){items.push({text:sg.text,ko:sg.ko,pre:hlClear});});});
@@ -1810,7 +1810,7 @@ app.addEventListener('click',function(e){
     if(t.dataset.sentspeak!=null){if(!auto.paused)autoHalt();return speakSentence(kk,ww,S.lang==='jm'?jmState(ww,kk):null);}
     if(t.dataset.chipspeak!=null){return chipPress(kk,+t.dataset.chipspeak,ww);}
     if(t.dataset.pk!=null){var st=jsState(ww,kk),p=+t.dataset.pk,tg=ww.chips[st.fill];
-      if(tg&&plain(ww.chips[p].jp)===plain(tg.jp)){st.used[p]=1;st.wrong=-1;st.fill++;speak(tg.jp,'ja',1);}
+      if(tg&&plain(ww.chips[p].jp)===plain(tg.jp)){st.used[p]=1;st.wrong=-1;st.fill++;speak(kanaOf(tg.jp),'ja',1);}
       else{st.wrong=st.fill;setTimeout(function(){if(st.wrong>=0){st.wrong=-1;render();}},700);}
       return render();}
     if(t.dataset.jsact==='reveal'){var s1=jsState(ww,kk);s1.fill=ww.chips.length;ww.chips.forEach(function(c,i){s1.used[i]=1;});return render();}
