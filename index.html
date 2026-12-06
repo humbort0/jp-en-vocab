@@ -261,7 +261,12 @@ ul.ex-list{list-style:none;margin:2px 0 4px;padding:0;display:flex;flex-directio
 .act-row>button{flex:1 1 0;min-width:0;height:40px;min-height:0;padding:0 8px;margin:0;border-radius:12px;font-size:.84rem;font-weight:700;line-height:1;letter-spacing:-.01em;
   display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;align-self:auto;background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px #a9dcd7}
 .act-row>button.cta{background:linear-gradient(100deg,var(--pink-a),var(--pink-b));color:#fff;box-shadow:none}
-.act-row>button.jump{color:#5b3fb0;box-shadow:inset 0 0 0 1.5px #cdbdf3;background:#faf8ff}
+.act-row>button.jump{color:#5b3fb0;box-shadow:inset 0 0 0 1.5px #cdbdf3;background:#f3eeff}
+.act-row>button[data-jsact="reveal"]{background:#fff5d6;color:#8a5a00;box-shadow:inset 0 0 0 1.5px #f1d27c}
+.act-row>button.speak{background:#e3f6f2;color:#1d7a6f;box-shadow:inset 0 0 0 1.5px #9edbd0}
+.act-row>button[data-jsact="again"]{background:#e8f0ff;color:#2f5cb0;box-shadow:inset 0 0 0 1.5px #b6cdf4}
+.act-row>button[data-jmact="reset"]{background:#ffeee6;color:#b25a2e;box-shadow:inset 0 0 0 1.5px #f5c6ae}
+.act-row>button:not(.cta):active{filter:brightness(.96)}
 .act-row svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:400px){.act-row{gap:6px}.act-row>button{font-size:.78rem;height:38px;padding:0 6px;gap:4px}.act-row svg{width:13px;height:13px}}
 .card.jumped{box-shadow:0 0 0 3px #b9a4f2,0 8px 24px rgba(91,63,176,.18);transition:box-shadow .3s}
