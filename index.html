@@ -297,6 +297,7 @@ ul.ex-list{list-style:none;margin:2px 0 4px;padding:0;display:flex;flex-directio
 .md th,.md td{border:1px solid #dfe3f0;padding:4px 8px;text-align:left;vertical-align:top}
 .md th{background:#f3f5fc;font-weight:800}
 .md ruby rt{font-size:.55em;color:#8a90a8}
+.dot{display:inline-block;margin-right:6px;color:currentColor;opacity:.7;font-weight:900}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:rgba(34,36,52,.92);color:#fff;padding:9px 16px;border-radius:999px;font-size:.88rem;max-width:86vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:80}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .qcb{touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -809,7 +810,7 @@ function sentBtn(k,label){return canSpeak?'<button type="button" class="speak" d
 function jsBody(w,k){
   var ch=w.chips||[];if(!ch.length)return '<div class="ex-t">분석 카드가 없습니다.</div>';
   var st=jsState(w,k),reveal=S.autoK===k,done=reveal||st.fill>=ch.length,fill=done?ch.length:st.fill;
-  var h='<p class="sx-guide">'+(done?'🎉 문장 완성! 아래에서 해설을 확인하세요.':'아래 한국어 뜻에 맞는 일본어 조각을 <b>'+(fill+1)+'번째 칸</b>부터 순서대로 골라 문장을 완성하세요.')+'</p>';
+  var h='<p class="sx-guide">'+(done?'<span class="dot">•</span>문장 완성! 아래에서 해설을 확인하세요.':'아래 한국어 뜻에 맞는 일본어 조각을 <b>'+(fill+1)+'번째 칸</b>부터 순서대로 골라 문장을 완성하세요.')+'</p>';
   h+='<div class="chipq">'+ch.map(function(c,i){var ok=i<fill;
     var bx=chipBox(c,i,ok?ruby(c.jp,true):'<span class="qq">?</span>',(ok?' ok':'')+(!done&&i===fill?' cur':'')+(st.wrong===i?' bad':''),ok);
     return ok?'<button type="button" class="qcb" data-chipspeak="'+i+'" data-k="'+esc(k)+'">'+bx+'</button>':bx;}).join('')+'</div>';
@@ -1093,7 +1094,7 @@ function gridHtml(shown,total){
     var h='<article class="card '+st+(marks[k]?' mark':'')+(open?' open':'')+(sent?' sent':'')+'" data-k="'+esc(k)+'">'+
       (showBm?'<button type="button" class="bm'+(isBm?' on':'')+'" data-bm="'+esc(k)+'" aria-label="'+(isBm?'책갈피 빼기':'여기에 책갈피 꽂기')+'" aria-pressed="'+isBm+'"><i></i></button>':'')+
       '<span class="card-no'+(showBm?' with-bm':'')+'" aria-hidden="true">'+no+'</span><div class="card-head"><button type="button" class="card-main" data-mark="'+esc(k)+'" aria-pressed="'+!!marks[k]+'">'+
-      (sent?(S.lang==='js'&&open&&!(S.autoK===k||(S.js[k]&&S.js[k].fill>=(w.chips||[]).length))?'<span class="sent-jp sent-hide">🔒 일본어는 문장을 완성하면 보여요</span>':'<span class="sent-jp ja">'+ruby(w.word,settings.showReading)+'</span>')+'<span class="sent-ko">'+esc(w.meaning)+'</span></button>':
+      (sent?(S.lang==='js'&&open&&!(S.autoK===k||(S.js[k]&&S.js[k].fill>=(w.chips||[]).length))?'<span class="sent-jp sent-hide"><span class="dot">•</span>일본어는 문장을 완성하면 보여요</span>':'<span class="sent-jp ja">'+ruby(w.word,settings.showReading)+'</span>')+'<span class="sent-ko">'+esc(w.meaning)+'</span></button>':
       '<span>'+wordHtml(w,S.lang,settings.showReading)+'</span>'+
       (S.lang==='en'&&w.pron&&settings.showReading?'<span class="pron"> ['+esc(w.pron)+']</span>':'')+
       '<span class="sub" style="display:block">'+posBadge(S.lang,w)+esc(w.meaning)+'</span></button>')+
