@@ -884,7 +884,7 @@ var GAS_CODE="/** 언어 디딤 Vocab · 내 예문 + 기기 간 동기화 (시�
 /* ---------- 도움 메모: 노션처럼 붙여 넣으면 깔끔하게 정리 (일문짱·일문섞 같은 번호 문장끼리 함께 보임) ---------- */
 function memoUi(k){S.memoUi=S.memoUi||{};return S.memoUi[k]||(S.memoUi[k]={html:'',open:false,edit:null});}
 function memoPlain(t){return String(t).replace(/\*\*([^*\n]+?)\*\*/g,'$1').replace(/==(?:\{[a-z]\})?([^=\n]+?)==/g,'$1').replace(/\{\{(?:g:[a-z0-9]+\|)?([^{}\n]+?)\}\}/g,'$1').replace(/\+\+([^+\n]+?)\+\+/g,'$1');}
-function memoLockRuby(h){return String(h).replace(/<ruby(?![^>]*contenteditable)/g,'<ruby contenteditable="false"');}
+function memoLockRuby(h){return String(h).replace(/<ruby contenteditable="false">/g,'<ruby>').replace(/<rt>/g,'<rt contenteditable="false">');}
 function memoEdText(el){return htmlToMd(el.innerHTML).replace(/\u00a0/g,' ').trim();}
 function memoFor(n){return Object.keys(memos).map(function(id){var m=memos[id];return {id:id,n:m.n,tab:m.tab,text:m.text,t:m.t,u:m.u};})
   .filter(function(m){return +m.n===+n&&m.text;}).sort(function(a,b){return (a.t||0)-(b.t||0);});}
@@ -905,7 +905,7 @@ function htmlToMd(html,opt){opt=opt||{};var d=document.createElement('div');d.in
       if(/font-weight:\s*(bold|[6-9]00)/.test(st))inner='**'+inner+'**';if(/underline/.test(st))inner='++'+inner+'++';return inner;}
     if(t==='code'&&(!n.parentNode||n.parentNode.tagName!=='PRE'))return '`'+n.textContent+'`';
     if(t==='pre')return '\n\n```\n'+n.textContent.replace(/\n$/,'')+'\n```\n\n';
-    if(t==='ruby'){var base='',rt='';n.childNodes.forEach(function(c){if(c.nodeType===1&&c.tagName==='RT')rt+=c.textContent;else if(!(c.nodeType===1&&c.tagName==='RP'))base+=c.textContent;});return base+(rt?'('+rt+')':'');}
+    if(t==='ruby'){var o2='',base='';n.childNodes.forEach(function(c){if(c.nodeType===1&&c.tagName==='RT'){o2+=base+(c.textContent?'('+c.textContent+')':'');base='';}else if(!(c.nodeType===1&&c.tagName==='RP'))base+=c.nodeType===3?c.nodeValue:node(c,ctx);});return o2+base;}
     if(t==='rt'||t==='rp')return '';
     if(t==='ul'||t==='ol'){var dep=(ctx.dep||0),i=0,o='\n';n.childNodes.forEach(function(c){if(c.nodeType===1&&c.tagName==='LI'){i++;
         var lvm=/lv(\d)/.exec(c.className||''),ind=dep+(lvm?+lvm[1]:0),mk=c.getAttribute('data-n')?c.getAttribute('data-n')+' ':(t==='ol'?i+'. ':'- ');
@@ -1793,39 +1793,68 @@ app.addEventListener('click',function(e){
 });
 /* 메모 꾸미기: 형광펜 · 별표 · 굵게 · 밑줄 */
 var memoSel=null;
+var memoSelNC=null;
 document.addEventListener('selectionchange',function(){var sl=window.getSelection();if(!sl||!sl.rangeCount)return;var n=sl.anchorNode;
-  var ed=n&&(n.nodeType===1?n:n.parentNode);ed=ed&&ed.closest?ed.closest('.memo-ed'):null;if(ed)memoSel={ed:ed,r:sl.getRangeAt(0).cloneRange()};});
-function memoRestore(ed){var sl=window.getSelection();if(memoSel&&memoSel.ed===ed&&document.contains(memoSel.r.startContainer)){sl.removeAllRanges();sl.addRange(memoSel.r);}else ed.focus();return sl;}
+  var ed=n&&(n.nodeType===1?n:n.parentNode);ed=ed&&ed.closest?ed.closest('.memo-ed'):null;if(ed){var rr=sl.getRangeAt(0).cloneRange();memoSel={ed:ed,r:rr};if(!rr.collapsed)memoSelNC={ed:ed,r:rr,t:Date.now()};}});
+function memoRestore(ed,needSel){var sl=window.getSelection(),use=memoSel;
+  if(needSel&&(!use||use.r.collapsed)&&memoSelNC&&memoSelNC.ed===ed&&Date.now()-memoSelNC.t<8000&&document.contains(memoSelNC.r.startContainer))use=memoSelNC;
+  if(use&&use.ed===ed&&document.contains(use.r.startContainer)){sl.removeAllRanges();sl.addRange(use.r);}else ed.focus();return sl;}
 function memoWrapRuns(ed){var run=null;[].slice.call(ed.childNodes).forEach(function(n){var blk=n.nodeType===1&&/^(DIV|P|UL|OL|TABLE|PRE|BLOCKQUOTE|HR)$/.test(n.nodeName);
   if(blk){run=null;return;}if(n.nodeName==='BR'){run=null;n.parentNode.removeChild(n);return;}if(!run){run=document.createElement('div');ed.insertBefore(run,n);}run.appendChild(n);});}
+/* 고른 곳을 표시로 감싸기: 요미가나(ruby)는 절대 반으로 자르지 않고, 줄이 바뀌면 줄마다 감싸요 */
+function memoWrapSel(ed,r,open,close,kind){
+  var rg=r.cloneRange(),inEd=function(n){return n&&ed.contains(n);};
+  /* 줄 끝·줄 시작처럼 글자 밖에 걸린 끝점은 가장 가까운 글자 위치로 옮겨요 */
+  var txts=function(){var a=[],w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),n;while((n=w.nextNode()))if(n.nodeValue.length&&!(n.parentNode.closest&&n.parentNode.closest('.aud-play')))a.push(n);return a;};
+  if(rg.startContainer.nodeType!==3){var pt=document.createRange();pt.setStart(rg.startContainer,rg.startOffset);pt.collapse(true);
+    var T=txts();for(var q=0;q<T.length;q++){if(pt.comparePoint(T[q],0)>=0){rg.setStart(T[q],0);break;}}}
+  if(rg.endContainer.nodeType!==3){var pe=document.createRange();pe.setStart(rg.endContainer,rg.endOffset);pe.collapse(true);
+    var T2=txts();for(var q2=T2.length-1;q2>=0;q2--){if(pe.comparePoint(T2[q2],T2[q2].length)<=0){rg.setEnd(T2[q2],T2[q2].length);break;}}}
+  if(rg.collapsed)return;
+  var up=function(n,sel){var e=n.nodeType===1?n:n.parentNode;return e&&e.closest?e.closest(sel):null;};
+  var rb=up(rg.startContainer,'ruby');if(inEd(rb))rg.setStartBefore(rb);
+  var pb=up(rg.startContainer,'.aud-play');if(inEd(pb))rg.setStartAfter(pb);
+  rb=up(rg.endContainer,'ruby');if(inEd(rb))rg.setEndAfter(rb);
+  pb=up(rg.endContainer,'.aud-play');if(inEd(pb))rg.setEndAfter(pb);
+  if(!inEd(rg.startContainer)&&rg.startContainer!==ed||!inEd(rg.endContainer)&&rg.endContainer!==ed)return;
+  var S1='',S2='',S3='',e1=document.createTextNode(S2),s1=document.createTextNode(S1);
+  var re=rg.cloneRange();re.collapse(false);re.insertNode(e1);var rs=rg.cloneRange();rs.collapse(true);rs.insertNode(s1);
+  /* 겹치는 같은 종류 표시는 먼저 풀어서 새로 칠한 것으로 바꿔요 */
+  var span=document.createRange();span.setStartBefore(s1);span.setEndAfter(e1);
+  ed.querySelectorAll(kind==='aud'?'.aud':'mark').forEach(function(x){if(span.intersectsNode(x)&&x.parentNode){x.querySelectorAll('.aud-play').forEach(function(q){q.remove();});
+    var f=document.createDocumentFragment();while(x.firstChild)f.appendChild(x.firstChild);x.parentNode.replaceChild(f,x);}});
+  var md=htmlToMd(ed.innerHTML),i=md.indexOf(S1),j=md.indexOf(S2);
+  if(i<0||j<0||j<i){md=md.replace(/[-]/g,'');ed.innerHTML=memoLockRuby(mdRender(md));return;}
+  var seg=md.slice(i+1,j),lines=seg.split('\n');
+  var out=lines.map(function(ln,k){if(!ln.trim())return ln;var pre='';
+    if(k>0){var m=/^(\s*(?:[-*•・]|\d+[.)])\s+|\s*#{1,6}\s+)/.exec(ln);if(m){pre=m[0];ln=ln.slice(pre.length);}}
+    var lead=(ln.match(/^\s*/)||[''])[0],trail=(ln.match(/\s*$/)||[''])[0],core=ln.trim();
+    if(!core||/^\|/.test(core)||/^(-{3,}|\*{3,})$/.test(core))return pre+ln;
+    return pre+lead+open+core+close+trail;}).join('\n');
+  md=md.slice(0,i)+out+S3+md.slice(j+1);
+  ed.innerHTML=memoLockRuby(mdRender(md));
+  /* 커서를 칠한 곳 바로 뒤로 */
+  var tw=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),n,sl=window.getSelection();
+  while((n=tw.nextNode())){var p=n.nodeValue.indexOf(S3);if(p>=0){n.nodeValue=n.nodeValue.replace(S3,'');var cr=document.createRange();cr.setStart(n,Math.min(p,n.nodeValue.length));cr.collapse(true);sl.removeAllRanges();sl.addRange(cr);break;}}
+  ed.querySelectorAll('*').forEach(function(x){if(x.childNodes.length===1&&x.firstChild.nodeType===3&&/[-]/.test(x.firstChild.nodeValue))x.firstChild.nodeValue=x.firstChild.nodeValue.replace(/[-]/g,'');});
+  var w2=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);while((n=w2.nextNode())){if(/[-]/.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(/[-]/g,'');}
+  memoUi(ed.dataset.memodraft).html=ed.innerHTML;}
 function memoNormalize(ed){ed.innerHTML=memoLockRuby(mdRender(htmlToMd(ed.innerHTML)));}
 function memoBlock(node,ed){var n=node.nodeType===1?node:node.parentNode;while(n&&n!==ed&&n.parentNode!==ed&&!/^(LI|P|DIV|TD|TH)$/.test(n.tagName))n=n.parentNode;return n&&n!==ed?n:null;}
-function memoFmt(kind,ed){var sl=memoRestore(ed);if(!sl.rangeCount)return;var r=sl.getRangeAt(0);
+function memoFmt(kind,ed){var sl=memoRestore(ed,false);if(!sl.rangeCount)return;var r=sl.getRangeAt(0);
+  if(r.collapsed&&/^(mark|aud|bold|under)$/.test(kind)){var cn=r.startContainer,ce=cn.nodeType===1?cn:cn.parentNode,inside=ce&&ce.closest&&ce.closest(kind==='aud'?'.aud':kind==='mark'?'mark':'b,strong,u');
+    if(!(inside&&ed.contains(inside))){sl=memoRestore(ed,true);if(sl.rangeCount)r=sl.getRangeAt(0);}}
   try{document.execCommand('styleWithCSS',false,false);}catch(x){}
   if(kind==='bold'){document.execCommand('bold');}
   else if(kind==='under'){document.execCommand('underline');}
   else if(kind==='mark'){var an=r.commonAncestorContainer,mk=(an.nodeType===1?an:an.parentNode).closest('mark'),col=arguments[2]||'y';
     if(mk&&ed.contains(mk)&&(mk.getAttribute('data-c')||'y')!==col){mk.setAttribute('data-c',col);}
     else if(mk&&ed.contains(mk)){var f=document.createDocumentFragment();while(mk.firstChild)f.appendChild(mk.firstChild);mk.parentNode.replaceChild(f,mk);}
-    else if(!r.collapsed){var m=document.createElement('mark');m.setAttribute('data-c',col);try{r.surroundContents(m);}catch(x){m.appendChild(r.extractContents());r.insertNode(m);}
-      ed.querySelectorAll('mark mark').forEach(function(x){var p=x.parentNode;while(x.firstChild)p.insertBefore(x.firstChild,x);p.removeChild(x);});
-      sl.removeAllRanges();var nr=document.createRange();nr.selectNodeContents(m);nr.collapse(false);sl.addRange(nr);}
+    else if(!r.collapsed){memoWrapSel(ed,r,'=='+(col==='y'?'':'{'+col+'}'),'==','mark');}
     else toast('형광펜을 칠할 글자를 먼저 끌어서 고르세요');}
   else if(kind==='aud'){var an2=r.commonAncestorContainer,au=(an2.nodeType===1?an2:an2.parentNode).closest('.aud');
     if(au&&ed.contains(au)){au.querySelectorAll('.aud-play').forEach(function(x){x.remove();});var f2=document.createDocumentFragment();while(au.firstChild)f2.appendChild(au.firstChild);au.parentNode.replaceChild(f2,au);}
-    else if(!r.collapsed){var gid=Date.now().toString(36);
-      var mkSpan=function(){var e=document.createElement('span');e.className='aud';e.setAttribute('data-g',gid);return e;};
-      var sp=mkSpan(),okOne=false;try{r.surroundContents(sp);okOne=true;}catch(x){}
-      if(!okOne){ /* 여러 줄: 줄마다 따로 칠하고 같은 묶음으로 */
-        var sC=r.startContainer,sO=r.startOffset,eC=r.endContainer,eO=r.endOffset;memoWrapRuns(ed);
-        var rr=document.createRange();rr.setStart(sC,sO);rr.setEnd(eC,eO);
-        var BL='P,LI,DIV,TD,TH,PRE',leaves=[].slice.call(ed.querySelectorAll(BL.toLowerCase())).filter(function(b){return !b.querySelector(BL.toLowerCase())&&rr.intersectsNode(b);});
-        leaves.forEach(function(b){var sub=document.createRange();sub.selectNodeContents(b);
-          if(b.contains(sC))sub.setStart(sC,sO);if(b.contains(eC))sub.setEnd(eC,eO);if(!sub.toString().trim())return;
-          var e=mkSpan();e.appendChild(sub.extractContents());sub.insertNode(e);});}
-      var gid2=gid;memoNormalize(ed);var gid=gid2;
-      var segs=ed.querySelectorAll('.aud[data-g="'+gid+'"]'),last=segs[segs.length-1];
-      if(last){sl.removeAllRanges();var nr2=document.createRange();nr2.setStartAfter(last);nr2.collapse(true);sl.addRange(nr2);}}
+    else if(!r.collapsed){memoWrapSel(ed,r,'{{g:'+Date.now().toString(36)+'|','}}','aud');}
     else toast('소리로 들을 글자를 먼저 끌어서 고르세요');}
   else if(kind==='erase'){var hit=[],an3=r.commonAncestorContainer,near=(an3.nodeType===1?an3:an3.parentNode);
     ed.querySelectorAll('mark,.aud').forEach(function(x){if(r.collapsed?x.contains(r.startContainer):r.intersectsNode(x))hit.push(x);});
@@ -1858,7 +1887,7 @@ app.addEventListener('paste',function(e){var ed=e.target&&e.target.closest?e.tar
   e.preventDefault();var out=memoLockRuby(mdRender(md));
   var ok=false;try{ok=document.execCommand('insertHTML',false,out);}catch(x){}
   if(!ok){var sel=window.getSelection();if(sel&&sel.rangeCount&&ed.contains(sel.anchorNode)){var r=sel.getRangeAt(0);r.deleteContents();var f=r.createContextualFragment(out);var last=f.lastChild;r.insertNode(f);if(last){r.setStartAfter(last);r.collapse(true);sel.removeAllRanges();sel.addRange(r);}}else ed.insertAdjacentHTML('beforeend',out);}
-  ed.querySelectorAll('ruby').forEach(function(r){r.setAttribute('contenteditable','false');});
+  ed.querySelectorAll('ruby').forEach(function(r){r.removeAttribute('contenteditable');});ed.querySelectorAll('rt').forEach(function(r){r.setAttribute('contenteditable','false');});
   memoUi(ed.dataset.memodraft).html=ed.innerHTML;});
 app.addEventListener('toggle',function(e){var d=e.target;if(d.classList&&d.classList.contains('memo-write')){memoUi(d.dataset.k).open=d.open;return;}
   if(d.classList&&(d.classList.contains('sx-ai')||d.classList.contains('ex-write'))){var dk=d.dataset.k,dw=words().filter(function(x){return key(S.lang,x)===dk;})[0];if(dw){if(d.classList.contains('ex-write'))jmState(dw,dk).exOpen=d.open;else jmState(dw,dk).aiOpen=d.open;}}},true);
