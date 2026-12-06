@@ -333,6 +333,8 @@ ul.ex-list{list-style:none;margin:2px 0 4px;padding:0;display:flex;flex-directio
 .sync-no{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#5b6bc0;color:#fff;font-size:.72rem;flex:none}
 .sync-part ul{margin:4px 0 0;padding-left:18px;font-size:.82rem;line-height:1.6;color:#4a4f63}
 .sync-part li{margin:2px 0}
+.linkish{background:none;border:0;padding:0;color:#2f5cb0;text-decoration:underline;font:inherit;cursor:pointer}
+.pv-alt{margin:6px 0 0;font-size:.78rem}
 .pv-send{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center}
 .pv-warn{background:#fff4e5;border:1px solid #f5c98a}
 .pv-warn b{color:#9a5b00}
@@ -914,7 +916,8 @@ function previewChanges(){syncInit();var out={v:1,names:{},ex:[]},cnt=0;
   SYNC_NAMES.forEach(function(n){var m=syncMeta[n]||{},sn=syncSnap[n]||{},it={};Object.keys(m).forEach(function(k){if(m[k]>0){it[k]=[sn.hasOwnProperty(k)?sn[k]:null,m[k]];cnt++;}});out.names[n]=it;});
   out.ex=exData.items.filter(function(x){return !x.synced;});cnt+=out.ex.length;return {o:out,cnt:cnt};}
 function previewSendUrl(){var c=previewChanges();return APP_URL+'#vsync='+btoa(unescape(encodeURIComponent(JSON.stringify(c.o))));}
-function previewSendBtn(cls){return '<a class="'+(cls||'cta')+' pv-send" href="'+esc(previewSendUrl())+'" target="_blank" rel="noopener">설치한 앱으로 보내서 동기화</a>';}
+function previewSendBtn(cls){return '<a class="'+(cls||'cta')+' pv-send" href="'+esc(previewSendUrl())+'" target="_blank" rel="noopener">설치한 앱으로 보내서 동기화</a>'+
+  '<p class="note pv-alt">새 창이 안 열리면 <button type="button" class="linkish" data-act="pvcopy">주소 복사</button>를 눌러 크롬 주소창에 붙여 넣으세요.</p>';}
 function previewBanner(){if(!isPreview()||!S.syncFail)return '';var n=previewChanges().cnt;
   return '<section class="panel pv-warn"><b>⚠️ 지금은 Claude 미리보기 화면이에요</b><p>이 화면은 구글 시트에 직접 연결할 수 없어서 단어장도 샘플만 보여요. 공부는 설치한 앱(<b>humbort0.github.io/jp-en-vocab</b>)에서 하는 게 좋아요.</p>'+
     (n?'<p>이 화면에서 바꾼 것(도움 메모·형광펜·바꾼 표현·예문 등)이 <b>'+n+'개</b> 있어요. 아래 버튼을 한 번 누르면 설치한 앱이 열리면서 자동으로 합쳐지고 다른 기기에도 동기화돼요.</p>'+previewSendBtn():'')+'</section>';}
@@ -1848,6 +1851,7 @@ app.addEventListener('click',function(e){
   else if(a==='list'){S.view='list';render();}
   else if(a==='fetch')doFetch();
   else if(a==='exsync'){exPush();syncCycle(true);}
+  else if(a==='pvcopy'){copyText(previewSendUrl()).then(function(){toast('📋 주소를 복사했어요. 크롬 주소창에 붙여 넣으세요');});}
   else if(a==='memoexport'){copyText(memoExportCode()).then(function(){toast('📋 도움 메모 '+Object.keys(memos).length+'개를 복사했어요');});}
   else if(a==='memoimport'){var ta=document.getElementById('in-memoimport'),nn=memoImport(ta?ta.value:'');
     if(nn<0)toast('옮기기용 글이 아니에요. VOCABMEMO: 로 시작해야 해요');else{toast(nn?'🗒️ 도움 메모 '+nn+'개를 가져왔어요':'새로 가져올 메모가 없어요 (이미 있어요)');if(ta)ta.value='';render();}}
