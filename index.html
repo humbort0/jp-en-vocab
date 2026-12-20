@@ -570,8 +570,8 @@ body.fab-on #app{padding-bottom:120px}
 .wd-c b{font-family:var(--font-ja);font-weight:700;overflow-wrap:anywhere}
 .wd-row .wd-c{flex-direction:column;gap:2px;width:100%;border-radius:10px;padding:4px 4px 5px}
 .wd-c .nw{white-space:nowrap}.wd-c .dt{margin:0 3px;opacity:.6}
-.wd-c.kun{background:#e3f3f1;color:#2f6f69}.wd-c.kun i{background:#5fa79f}
-.wd-c.on{background:#fbe6ef;color:#9a3a68}.wd-c.on i{background:#d0679a}
+.wd-c.kun{background:#fbe6ef;color:#9a3a68}.wd-c.kun i{background:#d0679a}
+.wd-c.on{background:#e3f3f1;color:#2f6f69}.wd-c.on i{background:#5fa79f}
 .wd-way{display:flex;flex-wrap:wrap;align-items:center;gap:7px;background:#fff8dc;border:1px solid #f1dfa0;border-radius:12px;padding:8px 12px;margin:4px 0 8px;font-weight:900}
 .wd-way .wd-c{padding:2px 4px}.wd-way .wd-c i{font-size:.8rem;padding:1px 10px}
 .wd-wl{font-weight:900;font-size:.9rem;color:#7a6320;margin-right:2px}
@@ -992,7 +992,7 @@ function wdxLoad(){if(WDX||wdxBusy)return;wdxBusy=true;
   fetch('word-desc.json').then(function(r){return r.ok?r.json():{};}).then(function(o){WDX=o||{};if(S.lang==='ja'&&S.view==='list'&&Object.keys(S.opened||{}).length)render();},function(){wdxBusy=false;});}
 setTimeout(wdxLoad,800);
 /* 「* 今 = 금 (이제 금) / 훈독 いま / 음독 こん」 줄은 한자 카드로, 「* 읽는 방식: …」 줄은 눈에 띄는 띠로 보여 줘요 */
-function wdChips(t){var h='';t.split(/\s*\/\s*/).forEach(function(x){var m=/^(훈독|음독)\s+(.+)$/.exec(x.trim());if(m)h+='<span class="wd-c '+(m[1]==='훈독'?'kun':'on')+'"><i>'+m[1]+'</i><b>'+m[2].split(/\s*[·・]\s*/).map(function(r){return '<span class="nw">'+esc(r)+'</span>';}).join('<span class="dt">·</span>')+'</b></span>';});return h;}
+function wdChips(t){var h='';t.split(/\s*\/\s*/).sort(function(a,b){return (/^\s*음독/.test(b)?1:0)-(/^\s*음독/.test(a)?1:0);}).forEach(function(x){var m=/^(훈독|음독)\s+(.+)$/.exec(x.trim());if(m)h+='<span class="wd-c '+(m[1]==='훈독'?'kun':'on')+'"><i>'+m[1]+'</i><b>'+m[2].split(/\s*[·・]\s*/).map(function(r){return '<span class="nw">'+esc(r)+'</span>';}).join('<span class="dt">·</span>')+'</b></span>';});return h;}
 function wdLines(lines){var h='',rest=[],kj='';
   function flush(){if(rest.length){h+=pdBody(rest);rest=[];}}
   var kn=0;function flushK(){if(kj){h+='<div class="wd-kj" style="grid-template-columns:repeat('+Math.min(kn,3)+',minmax(0,1fr))">'+kj+'</div>';kj='';kn=0;}}
@@ -1000,7 +1000,7 @@ function wdLines(lines){var h='',rest=[],kj='';
     if(m){flush();kn++;kj+='<div class="wd-row"><span class="wd-k">'+esc(m[1])+'</span><span class="wd-i"><span class="wd-m">'+esc(m[3])+'</span><span class="wd-rd">'+wdChips(m[4])+'</span></span></div>';return;}
     var w2=/^[*\-•・]\s+읽는 방식\s*[:：]\s*(.+)$/.exec(x);
     if(w2){flushK();flush();var t=w2[1],mm=/^(훈독|음독)(?:\s*\+\s*(훈독|음독))?\s*(?:[(（](.*)[)）])?$/.exec(t);
-      h+='<div class="wd-way"><span class="wd-wl">이 단어 읽는 방식</span>'+(mm?'<span class="wd-c '+(mm[1]==='훈독'?'kun':'on')+'"><i>'+mm[1]+'</i></span>'+(mm[2]?'<span class="wd-plus">+</span><span class="wd-c '+(mm[2]==='훈독'?'kun':'on')+'"><i>'+mm[2]+'</i></span>':'')+(mm[3]?'<span class="wd-wn">'+pdInline(mm[3])+'</span>':''):'<span class="wd-wn">'+pdInline(t)+'</span>')+'</div>';return;}
+      h+='<div class="wd-way"><span class="wd-wl">단어 읽는 방식</span>'+(mm?'<span class="wd-c '+(mm[1]==='훈독'?'kun':'on')+'"><i>'+mm[1]+'</i></span>'+(mm[2]?'<span class="wd-plus">+</span><span class="wd-c '+(mm[2]==='훈독'?'kun':'on')+'"><i>'+mm[2]+'</i></span>':'')+(mm[3]?'<span class="wd-wn">'+pdInline(mm[3])+'</span>':''):'<span class="wd-wn">'+pdInline(t)+'</span>')+'</div>';return;}
     flushK();rest.push(x);});
   flushK();flush();return h;}
 function wordDescHtml(w,k){if(!WDX){wdxLoad();return '';}var d=WDX[plain(w.word)];if(!d)return '';var open=!!(S.pdOpen&&S.pdOpen[k]);
