@@ -559,6 +559,22 @@ body.fab-on #app{padding-bottom:120px}
 .pd{background:#fff7fb;border:1.5px solid #f3cfe0;border-radius:14px;padding:0;overflow:hidden}
 .pd:not([open]){border-color:#91b6b3}
 .card-body>.pd.wd{margin-bottom:10px}
+.wd-kj{display:flex;flex-direction:column;gap:7px;margin:6px 0 8px}
+.wd-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #f3cfe0;border-radius:12px;padding:8px 12px}
+.wd-k{flex:none;font-family:var(--font-ja);font-size:2rem;font-weight:800;line-height:1.1;color:#8a2f5c;min-width:2.4rem;text-align:center}
+.wd-i{display:flex;flex-direction:column;gap:3px;min-width:0}
+.wd-m{font-weight:800;color:var(--ink);font-size:.95rem}
+.wd-rd{display:flex;flex-wrap:wrap;gap:6px}
+.wd-c{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 10px 1px 4px;font-size:.86rem;line-height:1.6}
+.wd-c i{font-style:normal;font-weight:900;font-size:.72rem;border-radius:999px;padding:0 7px;color:#fff}
+.wd-c b{font-family:var(--font-ja);font-weight:700}
+.wd-c.kun{background:#e3f3f1;color:#2f6f69}.wd-c.kun i{background:#5fa79f}
+.wd-c.on{background:#fbe6ef;color:#9a3a68}.wd-c.on i{background:#d0679a}
+.wd-way i{padding:0 9px}.wd-way .wd-c{padding:1px 4px}
+.wd-way{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#fff8dc;border:1px solid #f1dfa0;border-radius:12px;padding:7px 12px;margin:4px 0 8px}
+.wd-wl{font-weight:900;font-size:.85rem;color:#7a6320;margin-right:2px}
+.wd-plus{font-weight:900;color:#7a6320}
+.wd-wn{font-size:.9rem;color:var(--ink)}
 /* 띠 한 줄만 #91b6b3 (민트보다 15% 진한 #86b8b4를 다시 20% 연하게), 글씨는 흰색·보통 굵기 */
 .pd>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;font-weight:400;font-size:calc(1em + 1pt);color:#fff;background:#91b6b3;-webkit-tap-highlight-color:transparent;user-select:none}
 .pd>summary::-webkit-details-marker{display:none}
@@ -972,8 +988,20 @@ var WDX=null,wdxBusy=false;
 function wdxLoad(){if(WDX||wdxBusy)return;wdxBusy=true;
   fetch('word-desc.json').then(function(r){return r.ok?r.json():{};}).then(function(o){WDX=o||{};if(S.lang==='ja'&&S.view==='list'&&Object.keys(S.opened||{}).length)render();},function(){wdxBusy=false;});}
 setTimeout(wdxLoad,800);
+/* 「* 今 = 금 (이제 금) / 훈독 いま / 음독 こん」 줄은 한자 카드로, 「* 읽는 방식: …」 줄은 눈에 띄는 띠로 보여 줘요 */
+function wdChips(t){var h='';t.split(/\s*\/\s*/).forEach(function(x){var m=/^(훈독|음독)\s+(.+)$/.exec(x.trim());if(m)h+='<span class="wd-c '+(m[1]==='훈독'?'kun':'on')+'"><i>'+m[1]+'</i><b>'+esc(m[2])+'</b></span>';});return h;}
+function wdLines(lines){var h='',rest=[],kj='';
+  function flush(){if(rest.length){h+=pdBody(rest);rest=[];}}
+  function flushK(){if(kj){h+='<div class="wd-kj">'+kj+'</div>';kj='';}}
+  lines.forEach(function(x){var m=/^[*\-•・]\s+(\S{1,3})\s*=\s*(\S+)\s*[(（]([^)）]+)[)）]\s*\/\s*(.+)$/.exec(x);
+    if(m){flush();kj+='<div class="wd-row"><span class="wd-k">'+esc(m[1])+'</span><span class="wd-i"><span class="wd-m">'+esc(m[3])+'</span><span class="wd-rd">'+wdChips(m[4])+'</span></span></div>';return;}
+    var w2=/^[*\-•・]\s+읽는 방식\s*[:：]\s*(.+)$/.exec(x);
+    if(w2){flushK();flush();var t=w2[1],mm=/^(훈독|음독)(?:\s*\+\s*(훈독|음독))?\s*(?:[(（](.*)[)）])?$/.exec(t);
+      h+='<div class="wd-way"><span class="wd-wl">이 단어 읽는 방식</span>'+(mm?'<span class="wd-c '+(mm[1]==='훈독'?'kun':'on')+'"><i>'+mm[1]+'</i></span>'+(mm[2]?'<span class="wd-plus">+</span><span class="wd-c '+(mm[2]==='훈독'?'kun':'on')+'"><i>'+mm[2]+'</i></span>':'')+(mm[3]?'<span class="wd-wn">'+pdInline(mm[3])+'</span>':''):'<span class="wd-wn">'+pdInline(t)+'</span>')+'</div>';return;}
+    flushK();rest.push(x);});
+  flushK();flush();return h;}
 function wordDescHtml(w,k){if(!WDX){wdxLoad();return '';}var d=WDX[plain(w.word)];if(!d)return '';var open=!!(S.pdOpen&&S.pdOpen[k]);
-  var body=pdParse(d).map(function(c){return '<section class="pd-sec">'+(c.n||c.t?'<h4 class="pd-h">'+(c.n?'<span class="pd-n">'+c.n+'</span>':'')+pdInline(c.t||'')+'</h4>':'')+pdBody(c.lines)+'</section>';}).join('')+
+  var body=pdParse(d).map(function(c){return '<section class="pd-sec">'+(c.n||c.t?'<h4 class="pd-h">'+(c.n?'<span class="pd-n">'+c.n+'</span>':'')+pdInline(c.t||'')+'</h4>':'')+wdLines(c.lines)+'</section>';}).join('')+
     '<div class="pd-foot"><button type="button" data-pdclose="'+esc(k)+'">▲ 설명 닫기</button></div>';
   return '<details class="pd wd" data-pd="'+esc(k)+'"'+(open?' open':'')+'><summary><span class="pd-tri" aria-hidden="true"></span>이해의 채움</summary><div class="pd-body">'+body+'</div></details>';}
 function pdPrompt(w){var p=plain(w.word);
