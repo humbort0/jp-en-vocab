@@ -1,5 +1,5 @@
-const C='vocab-v170';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon2-192.png','icon2-512.png','pattern-desc.json'])));});
+const C='vocab-v171';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon2-192.png','icon2-512.png','pattern-desc.json','word-desc.json'])));});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
